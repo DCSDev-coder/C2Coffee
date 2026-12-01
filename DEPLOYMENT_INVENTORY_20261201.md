@@ -41,5 +41,32 @@ stock adjustment has been authorized merely for UI verification.
 
 Publication must back up the current Admin, upload new assets before atomically
 switching index.html, preserve media/configuration/service worker/old assets and
-leave the active API and all database records unchanged. This file does not yet
-record successful publication of the dropdown package.
+leave the active API and all database records unchanged.
+
+## Admin publication and live page checks — 2 December Malaysia
+
+The operator created a fresh pre-publication Admin backup at 16:10:25 UTC on
+1 December (00:10:25 Malaysia on 2 December):
+`/root/c2coffee-fix4-admin-backup-BZsogqTi/admin-site.tar.gz`, SHA-256
+`8f1805e6c77d8d78a18dd727c4482399e1888f3b266de5120844084ecfb0ad44`,
+155 MB. The ZIP checksum matched on WHM, it was privately staged, and the operator
+reported publication success. A subsequent independent public HTTPS fetch matched
+the candidate index SHA-256 above; public API service/database health remained OK.
+
+Native Chrome verification used the user's already-signed-in Admin tab. After
+reload the Stock Management dropdown was visible and collapse/expand worked.
+Supply Needs loaded stock rows; Stock Value loaded balances; Purchase Orders and
+Suppliers loaded supplier data and an empty purchase-order list. Stock Take and
+Stock Transfer loaded the shared stock-operation controls. Create transfer was
+disabled in the current context; actual transfers were not exercised. Stock Return,
+Stock Loss Report, Audit Trail and Wastage Record each loaded an explicit empty
+record state without a visible request error. Stock Recipes loaded menu choices
+and showed no linked recipe for the selected item. Special Hours still loaded.
+Orders loaded with no rows matching the current filter; Finance loaded historical
+funding totals and reconciliation data. Admin stayed signed in throughout reloads
+and page navigation. The browser was left on Wastage Record.
+
+These are read-only navigation/data-loading smoke checks, not proof of record
+creation, refund settlement, import correctness, physical stock accounting or all
+roles. No stock, wastage, payment or finance forms were submitted. Monitor real
+team workflows and perform controlled write checks with agreed actual inputs.
