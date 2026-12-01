@@ -139,6 +139,7 @@ class CatalogMenuItem {
   final String basePriceRm;
   final int basePriceToken;
   final int? scheduledPriceId;
+  final String? scheduledPriceName;
   final int baseCaloriesKcal;
   final String? imageUrl;
   final String? colorHex;
@@ -181,6 +182,7 @@ class CatalogMenuItem {
     required this.basePriceRm,
     required this.basePriceToken,
     this.scheduledPriceId,
+    this.scheduledPriceName,
     required this.baseCaloriesKcal,
     required this.imageUrl,
     required this.colorHex,
@@ -230,6 +232,7 @@ class CatalogMenuItem {
       basePriceRm: json['base_price_rm'] as String? ?? '0.00',
       basePriceToken: (json['base_price_token'] as num?)?.toInt() ?? 0,
       scheduledPriceId: (json['scheduled_price_id'] as num?)?.toInt(),
+      scheduledPriceName: json['scheduled_price_name'] as String?,
       baseCaloriesKcal: readCatalogInt(json['base_calories_kcal']),
       imageUrl: json['image_url'] as String?,
       colorHex: json['color_hex'] as String?,

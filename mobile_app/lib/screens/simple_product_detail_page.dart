@@ -5,6 +5,7 @@ import 'loading_order_page.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_notification.dart';
 import '../widgets/catalog_product_image.dart';
+import '../widgets/special_hours_label.dart';
 import '../widgets/token_price_pair.dart';
 import '../widgets/edge_swipe_back.dart';
 
@@ -193,6 +194,10 @@ class _SimpleProductDetailPageState extends State<SimpleProductDetailPage> {
                             color: Colors.black,
                           ),
                         ),
+                        if (widget.item['scheduledPriceId'] != null) ...[
+                          const SizedBox(height: 8),
+                          SpecialHoursLabel(name: widget.item['scheduledPriceName'] as String?),
+                        ],
                         const SizedBox(height: 4),
                         Text(
                           _itemDescription,
@@ -397,6 +402,7 @@ class _SimpleProductDetailPageState extends State<SimpleProductDetailPage> {
                               imageUrl: widget.item['image_url']?.toString(),
                               basePriceRm: _itemBasePrice,
                               scheduledPriceId: (widget.item['scheduledPriceId'] as num?)?.toInt(),
+                              scheduledPriceName: widget.item['scheduledPriceName'] as String?,
                               tokenPrice: _tokenPrice,
                               quantity: quantity,
                               remarks: null,

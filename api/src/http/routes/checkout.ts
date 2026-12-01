@@ -34,7 +34,8 @@ import { assertCustomerAccess } from '../../services/app-maintenance.js';
 import { asChipPaymentMethods, loadTenantPaymentMethodSettings } from '../../services/payment-method-settings.js';
 import { consumeEmployeeAllowance, currentEmployeeAllowancePeriod } from '../../services/employee-token-allowance.js';
 import { allocateSubsidyEligibleDrinkTokens } from '../../services/subsidy-checkout-policy.js';
-import { loadScheduledMobilePrices, voucherEligibleTotals, scheduledPriceVoucherDiscount } from '../../services/scheduled-mobile-pricing.js';
+import { checkoutScheduledPrice, loadScheduledMobilePrices, voucherEligibleTotals, scheduledPriceVoucherDiscount } from '../../services/scheduled-mobile-pricing.js';
+import type { ScheduledMobilePrice } from '../../services/scheduled-mobile-pricing.js';
 import {
   cancelPromotionalAddonForOrder,
   fulfilPromotionalAddonForOrder,
@@ -667,8 +668,10 @@ export async function registerCheckoutRoutes(
       );
 
       const itemsById = new Map(menuItems.map((item) => [item.id, item]));
-      const scheduledPrices = await loadScheduledMobilePrices(connection, payload.store_id, new Date());
       const supportsScheduledPrices = payload.client_capabilities.includes('scheduled_mobile_prices_v1');
+      const scheduledPrices = supportsScheduledPrices
+        ? await loadScheduledMobilePrices(connection, payload.store_id, new Date())
+        : new Map<number, ScheduledMobilePrice>();
       const pickupSlot = new Date(Date.now() + store.pickup_lead_minutes * 60 * 1000);
       const isTokenCheckout = payload.payment_mode === 'token';
       const usesRestrictedCredit = payload.applied_voucher_id != null || Boolean(payload.gift_card_code?.trim());
@@ -699,10 +702,7 @@ export async function registerCheckoutRoutes(
           );
         }
 
-        const scheduledPrice = scheduledPrices.get(menuItem.id);
-        if (scheduledPrice && !supportsScheduledPrices) {
-          throw new ApiError(409, 'app_update_required_for_scheduled_price', 'Update the C2 Coffee app to order items with a special price.');
-        }
+        const scheduledPrice = checkoutScheduledPrice(supportsScheduledPrices, scheduledPrices.get(menuItem.id));
         const basePriceRm = scheduledPrice ? Number(scheduledPrice.priceRm) : Number(menuItem.base_price_rm);
         const tokenPrice = scheduledPrice ? scheduledPrice.priceTokens : menuItem.base_price_token;
         if (supportsScheduledPrices &&

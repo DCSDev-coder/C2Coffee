@@ -678,7 +678,8 @@ export async function registerCatalogRoutes(
         items: category.items.map((item) => {
           const scheduled = prices.get(item.id);
           return scheduled ? { ...item, base_price_rm: scheduled.priceRm,
-            base_price_token: scheduled.priceTokens, scheduled_price_id: scheduled.scheduleId } : item;
+            base_price_token: scheduled.priceTokens, scheduled_price_id: scheduled.scheduleId,
+            scheduled_price_name: scheduled.name } : item;
         }),
       })),
     };

@@ -19,6 +19,7 @@ import '../utils/global_state.dart';
 import '../widgets/app_page_shell.dart';
 import '../widgets/catalog_product_image.dart';
 import '../widgets/payment_service_notice_popup.dart';
+import '../widgets/special_hours_label.dart';
 import '../widgets/voucher_modal.dart';
 import 'loading_order_page.dart';
 import 'order_status_detail_page.dart';
@@ -1436,6 +1437,10 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
                           ),
                         ],
                       ),
+                      if (item.scheduledPriceId != null) ...[
+                        const SizedBox(height: 6),
+                        SpecialHoursLabel(name: item.scheduledPriceName),
+                      ],
                       if (hasDetails) ...[
                         const SizedBox(height: 6),
                         Text(
@@ -2078,6 +2083,10 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
             ),
           ],
         ),
+        if (item.scheduledPriceId != null) ...[
+          const SizedBox(height: 4),
+          SpecialHoursLabel(name: item.scheduledPriceName),
+        ],
         if (hasDetails) ...[
           const SizedBox(height: 2),
           Text(
@@ -2365,7 +2374,7 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
         accessToken: accessToken, storeId: snapshot.storeId,
       );
       final menuItems = {for (final category in categories) for (final item in category.items) item.id: item};
-      final prices = <int, ({double rm, int tokens, int? scheduleId})>{};
+      final prices = <int, ({double rm, int tokens, int? scheduleId, String? scheduleName})>{};
       var changed = false;
       for (final item in snapshot.items) {
         final latest = menuItems[item.menuItemId];
@@ -2373,8 +2382,8 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
         if (latest == null || !latest.isOrderable || rm == null) {
           throw ApiException('An item is no longer available. Please review your cart.', code: 'menu_item_not_available');
         }
-        prices[item.menuItemId] = (rm: rm, tokens: latest.basePriceToken, scheduleId: latest.scheduledPriceId);
-        if ((rm - item.basePriceRm).abs() > 0.001 || latest.basePriceToken != item.tokenPrice || latest.scheduledPriceId != item.scheduledPriceId) changed = true;
+        prices[item.menuItemId] = (rm: rm, tokens: latest.basePriceToken, scheduleId: latest.scheduledPriceId, scheduleName: latest.scheduledPriceName);
+        if ((rm - item.basePriceRm).abs() > 0.001 || latest.basePriceToken != item.tokenPrice || latest.scheduledPriceId != item.scheduledPriceId || latest.scheduledPriceName != item.scheduledPriceName) changed = true;
       }
       if (changed) {
         if (!mounted) return;

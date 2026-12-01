@@ -113,6 +113,7 @@ class OrderReorderService {
                 0.0,
             tokenPrice: currentTokenPrice,
             scheduledPriceId: currentMenuItem.scheduledPriceId,
+            scheduledPriceName: currentMenuItem.scheduledPriceName,
             quantity: orderItem.quantity,
             remarks: null,
             displayDetails: null,

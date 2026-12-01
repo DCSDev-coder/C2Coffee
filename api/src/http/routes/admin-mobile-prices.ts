@@ -25,6 +25,20 @@ const scheduleSchema = z.object({
   if (value.start_date && value.end_date && value.start_date > value.end_date) ctx.addIssue({ code: 'custom', path: ['end_date'], message: 'End date must not precede start date.' });
 });
 type Schedule = z.infer<typeof scheduleSchema>;
+export const mobilePriceBatchSchema = z.object({
+  schedules: z.array(scheduleSchema).min(1).max(100)
+}).superRefine(({ schedules }, ctx) => {
+  const seen = new Set<number>();
+  for (const schedule of schedules) {
+    if (schedule.store_id !== schedules[0].store_id) {
+      ctx.addIssue({ code: 'custom', message: 'All items must use the same outlet.' });
+    }
+    if (seen.has(schedule.menu_item_id)) {
+      ctx.addIssue({ code: 'custom', message: 'An item can only be selected once.' });
+    }
+    seen.add(schedule.menu_item_id);
+  }
+});
 function access(request: FastifyRequest) { requireAnyAdminRole(request, ['super_admin', 'operations_admin']); }
 
 async function validateAndLock(connection: PoolConnection, tenantId: number, value: Schedule, excludeId: number | null) {
@@ -53,6 +67,21 @@ async function validateAndLock(connection: PoolConnection, tenantId: number, val
   }))) throw new ApiError(409, 'mobile_price_schedule_conflict', 'This item already has an overlapping active weekly schedule at this outlet.');
 }
 
+async function insertSchedule(connection: PoolConnection, request: FastifyRequest, value: Schedule): Promise<number> {
+  const [result] = await connection.execute<ResultSetHeader>(
+    `INSERT INTO mobile_price_schedules (tenant_id, store_id, menu_item_id, name, start_date, end_date, weekday_mask,
+       start_minute, end_minute, price_rm, price_tokens, is_active, created_by_admin_user_id)
+     VALUES (:tenantId, :storeId, :itemId, :name, :startDate, :endDate, :mask,
+       :startMinute, :endMinute, :priceRm, :priceTokens, :active, :adminId)`,
+    { tenantId: request.adminAuth.tenantId, storeId: value.store_id, itemId: value.menu_item_id, name: value.name,
+      startDate: value.start_date ?? null, endDate: value.end_date ?? null,
+      mask: [...new Set(value.days)].reduce((mask, day) => mask | (1 << (day - 1)), 0),
+      startMinute: value.start_minute, endMinute: value.end_minute, priceRm: value.price_rm,
+      priceTokens: value.price_tokens, active: value.is_active ? 1 : 0, adminId: request.adminAuth.adminUserId });
+  await writeAudit(connection, request, 'mobile_price_schedule_created', result.insertId, value);
+  return result.insertId;
+}
+
 export async function registerAdminMobilePriceRoutes(app: FastifyInstance) {
   app.get('/v1/admin/mobile-price-schedules', { preHandler: authenticateAdminRequest }, async (request) => {
     access(request);
@@ -73,19 +102,31 @@ export async function registerAdminMobilePriceRoutes(app: FastifyInstance) {
     try {
       await connection.beginTransaction();
       await validateAndLock(connection, request.adminAuth.tenantId, value, null);
-      const [result] = await connection.execute<ResultSetHeader>(
-        `INSERT INTO mobile_price_schedules (tenant_id, store_id, menu_item_id, name, start_date, end_date, weekday_mask,
-           start_minute, end_minute, price_rm, price_tokens, is_active, created_by_admin_user_id)
-         VALUES (:tenantId, :storeId, :itemId, :name, :startDate, :endDate, :mask,
-           :startMinute, :endMinute, :priceRm, :priceTokens, :active, :adminId)`,
-        { tenantId: request.adminAuth.tenantId, storeId: value.store_id, itemId: value.menu_item_id, name: value.name,
-          startDate: value.start_date ?? null, endDate: value.end_date ?? null,
-          mask: [...new Set(value.days)].reduce((mask, day) => mask | (1 << (day - 1)), 0),
-          startMinute: value.start_minute, endMinute: value.end_minute, priceRm: value.price_rm,
-          priceTokens: value.price_tokens, active: value.is_active ? 1 : 0, adminId: request.adminAuth.adminUserId });
-      await writeAudit(connection, request, 'mobile_price_schedule_created', result.insertId, value);
+      const scheduleId = await insertSchedule(connection, request, value);
       await connection.commit();
-      return reply.code(201).send({ id: result.insertId });
+      return reply.code(201).send({ id: scheduleId });
+    } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
+  });
+  app.post('/v1/admin/mobile-price-schedules/batch', { preHandler: authenticateAdminRequest }, async (request, reply) => {
+    access(request);
+    const { schedules } = mobilePriceBatchSchema.parse(request.body);
+    const connection = await mysqlPool.getConnection();
+    try {
+      await connection.beginTransaction();
+      for (const value of schedules) {
+        try {
+          await validateAndLock(connection, request.adminAuth.tenantId, value, null);
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'mobile_price_schedule_conflict') {
+            throw new ApiError(409, error.code, `Item ${value.menu_item_id} already has an overlapping active schedule at this outlet.`);
+          }
+          throw error;
+        }
+      }
+      const ids: number[] = [];
+      for (const value of schedules) ids.push(await insertSchedule(connection, request, value));
+      await connection.commit();
+      return reply.code(201).send({ ids });
     } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
   });
   app.put('/v1/admin/mobile-price-schedules/:scheduleId', { preHandler: authenticateAdminRequest }, async (request) => {

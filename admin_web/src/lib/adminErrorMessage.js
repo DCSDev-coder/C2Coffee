@@ -102,6 +102,8 @@ export function formatAdminErrorMessage(body, response) {
       return "Referral Program data is temporarily locked. Please try again shortly.";
     case "printer_not_ready":
       return "The receipt printer is not ready. Please check its connector.";
+    case "mobile_price_schedule_conflict":
+      return "One or more selected items already have special hours that overlap at this outlet. Check the existing schedules and choose a different time. No items were saved.";
     case "validation_error":
       return "Please review the information and try again.";
     case "voucher_employee_only":

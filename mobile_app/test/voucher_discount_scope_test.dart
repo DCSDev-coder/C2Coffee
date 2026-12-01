@@ -6,7 +6,7 @@ void main() {
   test('special priced items are excluded from voucher eligibility', () {
     const snapshot = CartSnapshot(storeId: 1, storeName: 'Test', items: [
       CartItem(id: 'food', menuItemId: 1, menuItemCode: 'food', name: 'Nasi Lemak',
-          basePriceRm: 10, tokenPrice: 10, scheduledPriceId: 7, quantity: 1),
+          basePriceRm: 10, tokenPrice: 10, scheduledPriceId: 7, scheduledPriceName: 'Afternoon Treat', quantity: 1),
       CartItem(id: 'drink', menuItemId: 2, menuItemCode: 'drink', name: 'Drink',
           basePriceRm: 8, tokenPrice: 8, quantity: 1),
     ]);
@@ -18,6 +18,7 @@ void main() {
       basePriceRm: 12, tokenPrice: 12, clearScheduledPrice: true,
     );
     expect(updated.scheduledPriceId, isNull);
+    expect(updated.scheduledPriceName, isNull);
     expect(updated.basePriceRm, 12);
     expect(updated.tokenPrice, 12);
   });

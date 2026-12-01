@@ -16,10 +16,19 @@ export function weekdayMaskToDays(mask: number): number[] {
 
 export type ScheduledMobilePrice = {
   scheduleId: number;
+  name: string;
   menuItemId: number;
   priceRm: string;
   priceTokens: number;
 };
+
+/** Legacy clients display regular menu prices and must be charged those prices. */
+export function checkoutScheduledPrice(
+  supportsScheduledPrices: boolean,
+  price: ScheduledMobilePrice | undefined
+): ScheduledMobilePrice | undefined {
+  return supportsScheduledPrices ? price : undefined;
+}
 
 /** Resolves all active prices at one instant; never silently picks an overlap. */
 export async function loadScheduledMobilePrices(
@@ -28,7 +37,7 @@ export async function loadScheduledMobilePrices(
   now: Date
 ): Promise<Map<number, ScheduledMobilePrice>> {
   const [rows] = await connection.query<RowDataPacket[]>(
-    `SELECT p.id, p.menu_item_id, p.weekday_mask, p.start_minute, p.end_minute,
+    `SELECT p.id, p.name, p.menu_item_id, p.weekday_mask, p.start_minute, p.end_minute,
             DATE_FORMAT(p.start_date, '%Y-%m-%d') AS start_date,
             DATE_FORMAT(p.end_date, '%Y-%m-%d') AS end_date,
             CAST(p.price_rm AS CHAR) AS price_rm, p.price_tokens, s.timezone
@@ -47,7 +56,7 @@ export async function loadScheduledMobilePrices(
     }, now, String(row.timezone || 'Asia/Kuala_Lumpur'))) continue;
     const menuItemId = Number(row.menu_item_id);
     if (prices.has(menuItemId)) throw new Error('Overlapping mobile price schedules');
-    prices.set(menuItemId, { scheduleId: Number(row.id), menuItemId,
+    prices.set(menuItemId, { scheduleId: Number(row.id), name: String(row.name || ''), menuItemId,
       priceRm: String(row.price_rm), priceTokens: Number(row.price_tokens) });
   }
   return prices;

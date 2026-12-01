@@ -47,6 +47,7 @@ class CartItem {
   final double basePriceRm;
   final int tokenPrice;
   final int? scheduledPriceId;
+  final String? scheduledPriceName;
   final int quantity;
   final String? remarks;
   final String? displayDetails;
@@ -66,6 +67,7 @@ class CartItem {
     required this.basePriceRm,
     required this.tokenPrice,
     this.scheduledPriceId,
+    this.scheduledPriceName,
     required this.quantity,
     this.imageAssetPath,
     this.imageUrl,
@@ -102,6 +104,7 @@ class CartItem {
         basePriceRm == other.basePriceRm &&
         tokenPrice == other.tokenPrice &&
         scheduledPriceId == other.scheduledPriceId &&
+        scheduledPriceName == other.scheduledPriceName &&
         remarks == other.remarks &&
         displayDetails == other.displayDetails &&
         _sameModifiers(modifiers, other.modifiers);
@@ -132,6 +135,7 @@ class CartItem {
     double? basePriceRm,
     int? tokenPrice,
     int? scheduledPriceId,
+    String? scheduledPriceName,
     bool clearScheduledPrice = false,
     String? remarks,
     bool clearRemarks = false,
@@ -154,6 +158,7 @@ class CartItem {
       basePriceRm: basePriceRm ?? this.basePriceRm,
       tokenPrice: tokenPrice ?? this.tokenPrice,
       scheduledPriceId: clearScheduledPrice ? null : (scheduledPriceId ?? this.scheduledPriceId),
+      scheduledPriceName: clearScheduledPrice ? null : (scheduledPriceName ?? this.scheduledPriceName),
       quantity: quantity ?? this.quantity,
       remarks: clearRemarks ? null : (remarks ?? this.remarks),
       displayDetails: displayDetails ?? this.displayDetails,
@@ -263,13 +268,14 @@ class CartService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateItemPrices(Map<int, ({double rm, int tokens, int? scheduleId})> prices) {
+  void updateItemPrices(Map<int, ({double rm, int tokens, int? scheduleId, String? scheduleName})> prices) {
     for (var index = 0; index < _items.length; index++) {
       final price = prices[_items[index].menuItemId];
       if (price == null) continue;
       _items[index] = _items[index].copyWith(
         basePriceRm: price.rm, tokenPrice: price.tokens,
-        scheduledPriceId: price.scheduleId, clearScheduledPrice: price.scheduleId == null,
+        scheduledPriceId: price.scheduleId, scheduledPriceName: price.scheduleName,
+        clearScheduledPrice: price.scheduleId == null,
       );
     }
     notifyListeners();
