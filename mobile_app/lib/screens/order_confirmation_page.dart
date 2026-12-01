@@ -18,6 +18,7 @@ import '../utils/app_colors.dart';
 import '../utils/global_state.dart';
 import '../widgets/app_page_shell.dart';
 import '../widgets/catalog_product_image.dart';
+import '../widgets/order_item_modifiers.dart';
 import '../widgets/payment_service_notice_popup.dart';
 import '../widgets/special_hours_label.dart';
 import '../widgets/voucher_modal.dart';
@@ -1441,7 +1442,12 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
                         const SizedBox(height: 6),
                         SpecialHoursLabel(name: item.scheduledPriceName),
                       ],
-                      if (hasDetails) ...[
+                      if (item.modifiers.isNotEmpty)
+                        OrderItemModifiersView.fromCartModifiers(
+                          modifiers: item.modifiers,
+                          compact: true,
+                        )
+                      else if (hasDetails) ...[
                         const SizedBox(height: 6),
                         Text(
                           item.displayDetails!.trim(),
@@ -2087,7 +2093,12 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
           const SizedBox(height: 4),
           SpecialHoursLabel(name: item.scheduledPriceName),
         ],
-        if (hasDetails) ...[
+        if (item.modifiers.isNotEmpty)
+          OrderItemModifiersView.fromCartModifiers(
+            modifiers: item.modifiers,
+            compact: true,
+          )
+        else if (hasDetails) ...[
           const SizedBox(height: 2),
           Text(
             item.displayDetails!.trim(),

@@ -13,6 +13,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_notification.dart';
 import '../widgets/app_page_shell.dart';
 import '../widgets/custom_bottom_nav.dart';
+import '../widgets/order_item_modifiers.dart';
 import 'menu_page.dart';
 
 typedef OrderAccessTokenProvider = Future<String?> Function();
@@ -841,62 +842,7 @@ class _OrderStatusDetailPageState extends State<OrderStatusDetailPage>
                   ),
                 ),
                 const Divider(height: 26),
-                if (items.isEmpty)
-                  Text(
-                    _order.primaryItemName ?? 'Selected items',
-                    style: const TextStyle(
-                      fontFamily: 'Afacad',
-                      fontSize: 17,
-                      color: Colors.black87,
-                    ),
-                  )
-                else
-                  ...items.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${item.quantity}x ${item.name}',
-                                  style: const TextStyle(
-                                    fontFamily: 'Afacad',
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                if (item.modifiers.isNotEmpty)
-                                  Text(
-                                    item.modifiers
-                                        .map((modifier) => modifier.optionName)
-                                        .join(' · '),
-                                    style: const TextStyle(
-                                      fontFamily: 'Afacad',
-                                      fontSize: 14,
-                                      color: Colors.black54,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            'RM ${item.lineSubtotalRm}',
-                            style: const TextStyle(
-                              fontFamily: 'Afacad',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                ..._buildOrderItemsList(items),
                 const Divider(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1126,6 +1072,114 @@ class _OrderStatusDetailPageState extends State<OrderStatusDetailPage>
     );
   }
 
+  List<Widget> _buildOrderItemsList(List<CustomerOrderItem> items) {
+    if (items.isEmpty) {
+      return [
+        Text(
+          _order.primaryItemName ?? 'Selected items',
+          style: const TextStyle(
+            fontFamily: 'Afacad',
+            fontSize: 17,
+            color: Colors.black87,
+          ),
+        ),
+      ];
+    }
+
+    return items.map((item) {
+      final priceLabel = item.lineType == 'promotional_addon'
+          ? 'Free'
+          : (_order.paymentMode == 'token' && item.lineTokenAmount != null)
+              ? '${item.lineTokenAmount} tokens'
+              : 'RM ${item.lineSubtotalRm}';
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.lineType == 'promotional_addon'
+                        ? '🎁 Promotional gift: ${item.name}'
+                        : '${item.quantity}x ${item.name}',
+                    style: const TextStyle(
+                      fontFamily: 'Afacad',
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  OrderItemModifiersView(modifiers: item.modifiers),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              priceLabel,
+              style: const TextStyle(
+                fontFamily: 'Afacad',
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+          ],
+        ),
+      );
+    }).toList();
+  }
+
+  Widget _buildOrderItemsCard() {
+    final items = _order.items;
+    final totalLabel = _order.paymentMode == 'token'
+        ? '${_order.tokenAmountCharged} tokens'
+        : 'RM ${_order.finalTotalRm}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLight,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Order Details (${_order.itemCount} item${_order.itemCount == 1 ? '' : 's'})',
+                style: TextStyle(
+                  fontFamily: 'Recoleta',
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.deepTeal,
+                ),
+              ),
+              Text(
+                totalLabel,
+                style: TextStyle(
+                  fontFamily: 'Recoleta',
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.deepTeal,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 22),
+          ..._buildOrderItemsList(items),
+        ],
+      ),
+    );
+  }
+
   Widget _buildWorkflowTracker(String status) {
     final stage = _workflowStage(status);
     final isReady = stage == 2;
@@ -1228,6 +1282,8 @@ class _OrderStatusDetailPageState extends State<OrderStatusDetailPage>
                     ),
                     const SizedBox(height: 28),
                     _buildWorkflowTracker(status),
+                    const SizedBox(height: 18),
+                    _buildOrderItemsCard(),
                     if (status == 'pending_payment' &&
                         _order.paymentMode == 'direct') ...[
                       const SizedBox(height: 18),
