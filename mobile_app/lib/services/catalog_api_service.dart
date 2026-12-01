@@ -70,6 +70,7 @@ class StoreSummary {
   final DateTime? mobileOrderCutoffAt;
   final bool emergencyClosureActive;
   final DateTime? emergencyExpectedReopenAt;
+  final Map<String, dynamic>? weeklyHours;
 
   const StoreSummary({
     required this.id,
@@ -91,6 +92,7 @@ class StoreSummary {
     this.mobileOrderCutoffAt,
     this.emergencyClosureActive = false,
     this.emergencyExpectedReopenAt,
+    this.weeklyHours,
   });
 
   String get addressLabel => [
@@ -124,6 +126,9 @@ class StoreSummary {
         json['mobile_order_cutoff_at'] as String? ?? '',
       )?.toLocal(),
       emergencyClosureActive: json['emergency_closure_active'] == true,
+      weeklyHours: json['weekly_hours'] is Map
+          ? Map<String, dynamic>.from(json['weekly_hours'] as Map)
+          : null,
       emergencyExpectedReopenAt: DateTime.tryParse(
         json['emergency_expected_reopen_at'] as String? ?? '',
       )?.toLocal(),

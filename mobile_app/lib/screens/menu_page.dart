@@ -8,6 +8,7 @@ import '../services/app_session_service.dart';
 import '../services/catalog_presentation.dart';
 import '../services/cart_service.dart';
 import '../services/catalog_api_service.dart';
+import '../services/outlet_hours.dart';
 import '../services/partner_campaign_launcher.dart';
 import '../utils/app_colors.dart';
 import '../utils/global_state.dart';
@@ -838,113 +839,135 @@ class _MenuPageState extends State<MenuPage> {
       ),
       builder: (sheetContext) => SafeArea(
         top: false,
-        child: SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * 0.72,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.headerGradient,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.80,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 14, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(
-                          Icons.storefront_rounded,
-                          color: Colors.white,
-                          size: 25,
+                          color: Colors.black.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(99),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Choose pickup outlet',
-                              style: TextStyle(
-                                fontFamily: 'Recoleta',
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Nearest outlets appear first',
-                              style: TextStyle(
-                                fontFamily: 'Afacad',
-                                fontSize: 13.5,
-                                color: Colors.white.withValues(alpha: 0.82),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: stores.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No pickup outlets are available right now.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Afacad',
-                              fontSize: 14,
-                              color: Colors.black54,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceLight,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.14),
                             ),
                           ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          itemCount: stores.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final store = stores[index];
-                            final isSelected =
-                                store.id == _session.selectedStore?.id;
-                            final isAvailable = _acceptsMobileOrders(store);
-                            return _StorePickerOption(
-                              title: store.name,
-                              subtitle:
-                                  '${_storeOrderingLabel(store)}${_distanceLabel(store)}',
-                              isSelected: isSelected,
-                              isAvailable: isAvailable,
-                              onTap: isAvailable
-                                  ? () => Navigator.pop(sheetContext, store)
-                                  : null,
-                            );
-                          },
+                          child: Icon(
+                            Icons.storefront_rounded,
+                            color: AppColors.primary,
+                            size: 24,
+                          ),
                         ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Choose pickup outlet',
+                                style: TextStyle(
+                                  fontFamily: 'Recoleta',
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.brandText,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Nearest outlets appear first',
+                                style: TextStyle(
+                                  fontFamily: 'Afacad',
+                                  fontSize: 13.5,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          tooltip: 'Close',
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: Colors.black.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              Divider(height: 1, color: Colors.black.withValues(alpha: 0.08)),
+              Flexible(
+                child: stores.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 40,
+                        ),
+                        child: Text(
+                          'No pickup outlets are available right now.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Afacad',
+                            fontSize: 14.5,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+                        itemCount: stores.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final store = stores[index];
+                          final isSelected =
+                              store.id == _session.selectedStore?.id;
+                          final isAvailable = _acceptsMobileOrders(store);
+                          final distance = _distanceLabel(store)
+                              .replaceFirst(' · ', '')
+                              .trim();
+                          return _StorePickerOption(
+                            title: store.name,
+                            statusLabel: _storeOrderingLabel(store),
+                            distanceLabel: distance,
+                            hours: todayOutletHours(store.weeklyHours),
+                            weeklySchedule:
+                                weeklyOutletHours(store.weeklyHours),
+                            isSelected: isSelected,
+                            isAvailable: isAvailable,
+                            onTap: isAvailable
+                                ? () => Navigator.pop(sheetContext, store)
+                                : null,
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1970,125 +1993,335 @@ class _ResponsiveMenuItemName extends StatelessWidget {
   }
 }
 
-class _StorePickerOption extends StatelessWidget {
+class _StorePickerOption extends StatefulWidget {
   final String title;
-  final String subtitle;
+  final String statusLabel;
+  final String distanceLabel;
+  final String hours;
+  final List<OutletDayHours> weeklySchedule;
   final bool isSelected;
   final bool isAvailable;
   final VoidCallback? onTap;
 
   const _StorePickerOption({
     required this.title,
-    required this.subtitle,
+    required this.statusLabel,
+    required this.distanceLabel,
+    required this.hours,
+    required this.weeklySchedule,
     required this.isSelected,
     required this.isAvailable,
     required this.onTap,
   });
 
   @override
+  State<_StorePickerOption> createState() => _StorePickerOptionState();
+}
+
+class _StorePickerOptionState extends State<_StorePickerOption> {
+  bool _hoursExpanded = false;
+
+  @override
   Widget build(BuildContext context) {
-    final accentColor = isAvailable ? AppColors.primary : Colors.black38;
+    final accentColor = widget.isAvailable ? AppColors.primary : Colors.black38;
+    final statusColor =
+        widget.isAvailable ? const Color(0xFF059669) : Colors.black54;
+    final statusBg = widget.isAvailable
+        ? const Color(0xFFECFDF5)
+        : Colors.black.withValues(alpha: 0.06);
+
     return Opacity(
-      opacity: isAvailable ? 1 : 0.62,
-      child: Material(
-        color: isSelected ? AppColors.surfaceLight : const Color(0xFFFAFAF8),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 1.5 : 1,
+      opacity: widget.isAvailable ? 1 : 0.62,
+      child: Container(
+        decoration: BoxDecoration(
+          color: widget.isSelected ? AppColors.surfaceLight : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: widget.isSelected
+                ? AppColors.primary
+                : Colors.black.withValues(alpha: 0.10),
+            width: widget.isSelected ? 1.6 : 1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.location_on_rounded,
-                    color: accentColor,
-                    size: 25,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(19),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: widget.onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 15, 14, 13),
+                  child: Row(
                     children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Afacad',
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brandText,
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          Icons.location_on_rounded,
+                          color: accentColor,
+                          size: 24,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: isAvailable
-                                  ? const Color(0xFF10B981)
-                                  : Colors.grey,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              subtitle,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              softWrap: false,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Afacad',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.black54,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.brandText,
                               ),
                             ),
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusBg,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: statusColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        widget.statusLabel,
+                                        style: TextStyle(
+                                          fontFamily: 'Afacad',
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (widget.distanceLabel.isNotEmpty)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.near_me_rounded,
+                                        size: 13,
+                                        color: Colors.black
+                                            .withValues(alpha: 0.48),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        widget.distanceLabel,
+                                        style: const TextStyle(
+                                          fontFamily: 'Afacad',
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.black54,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      if (widget.isSelected)
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.primary,
+                          size: 25,
+                        )
+                      else if (widget.isAvailable)
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 15,
+                          color: Colors.black38,
+                        )
+                      else
+                        const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 20,
+                          color: Colors.black38,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(
+                height: 1,
+                color: widget.isSelected
+                    ? AppColors.primary.withValues(alpha: 0.14)
+                    : Colors.black.withValues(alpha: 0.06),
+              ),
+              InkWell(
+                onTap: () => setState(() => _hoursExpanded = !_hoursExpanded),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 15,
+                        color: Colors.black.withValues(alpha: 0.50),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          widget.hours,
+                          style: const TextStyle(
+                            fontFamily: 'Afacad',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
                           ),
-                        ],
+                        ),
+                      ),
+                      Text(
+                        _hoursExpanded ? 'Hide' : 'All days',
+                        style: TextStyle(
+                          fontFamily: 'Afacad',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      AnimatedRotation(
+                        turns: _hoursExpanded ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 19,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                if (isSelected)
-                  Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.primary,
-                    size: 25,
-                  )
-                else if (isAvailable)
-                  const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 15,
-                    color: Colors.black38,
-                  )
-                else
-                  const Icon(
-                    Icons.lock_outline_rounded,
-                    size: 20,
-                    color: Colors.black38,
-                  ),
-              ],
-            ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: _hoursExpanded
+                    ? Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.025),
+                        ),
+                        child: Column(
+                          children: widget.weeklySchedule
+                              .map(
+                                (day) => Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 3.5),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 92,
+                                        child: Row(
+                                          children: [
+                                            Text(
+                                              day.dayLabel,
+                                              style: TextStyle(
+                                                fontFamily: 'Afacad',
+                                                fontSize: 13,
+                                                fontWeight: day.isToday
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: day.isToday
+                                                    ? AppColors.primary
+                                                    : Colors.black54,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (day.isToday) ...[
+                                        Container(
+                                          margin:
+                                              const EdgeInsets.only(right: 8),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            'Today',
+                                            style: TextStyle(
+                                              fontFamily: 'Afacad',
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          day.hoursLabel,
+                                          textAlign: TextAlign.right,
+                                          style: TextStyle(
+                                            fontFamily: 'Afacad',
+                                            fontSize: 13,
+                                            fontWeight: day.isToday
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: day.isClosed
+                                                ? Colors.black38
+                                                : day.isToday
+                                                    ? AppColors.brandText
+                                                    : Colors.black87,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
         ),
       ),
