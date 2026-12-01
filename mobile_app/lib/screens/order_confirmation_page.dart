@@ -1442,23 +1442,12 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
                         const SizedBox(height: 6),
                         SpecialHoursLabel(name: item.scheduledPriceName),
                       ],
-                      if (item.modifiers.isNotEmpty)
+                      if (item.modifiers.isNotEmpty || hasDetails)
                         OrderItemModifiersView.fromCartModifiers(
                           modifiers: item.modifiers,
+                          displayDetails: item.displayDetails,
                           compact: true,
-                        )
-                      else if (hasDetails) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          item.displayDetails!.trim(),
-                          style: const TextStyle(
-                            fontFamily: 'Afacad',
-                            fontSize: 12.5,
-                            color: Colors.black54,
-                            height: 1.25,
-                          ),
                         ),
-                      ],
                       const SizedBox(height: 8),
                       InkWell(
                         onTap: () => _showEditRemarksDialog(item),
@@ -2093,22 +2082,12 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
           const SizedBox(height: 4),
           SpecialHoursLabel(name: item.scheduledPriceName),
         ],
-        if (item.modifiers.isNotEmpty)
+        if (item.modifiers.isNotEmpty || hasDetails)
           OrderItemModifiersView.fromCartModifiers(
             modifiers: item.modifiers,
+            displayDetails: item.displayDetails,
             compact: true,
-          )
-        else if (hasDetails) ...[
-          const SizedBox(height: 2),
-          Text(
-            item.displayDetails!.trim(),
-            style: const TextStyle(
-              fontFamily: 'Afacad',
-              fontSize: 12.5,
-              color: Colors.black54,
-            ),
           ),
-        ],
         if (hasItemVoucherDiscount) ...[
           const SizedBox(height: 4),
           Container(

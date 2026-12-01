@@ -32,15 +32,33 @@ class OrderItemModifiersView extends StatelessWidget {
   OrderItemModifiersView.fromCartModifiers({
     super.key,
     required List<CartModifier> modifiers,
+    String? displayDetails,
     this.compact = false,
-  }) : entries = modifiers
-            .map(
-              (m) => OrderModifierDisplayEntry(
-                groupName: m.groupName,
-                optionName: m.optionName,
-              ),
-            )
-            .toList();
+  }) : entries = _cartEntries(modifiers, displayDetails);
+
+  static List<OrderModifierDisplayEntry> _cartEntries(
+    List<CartModifier> modifiers,
+    String? displayDetails,
+  ) {
+    final entries = modifiers
+        .map((m) => OrderModifierDisplayEntry(
+              groupName: m.groupName,
+              optionName: m.optionName,
+            ))
+        .toList();
+    final shown = modifiers
+        .map((m) => m.optionName.trim().toLowerCase())
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    for (final detail in (displayDetails ?? '').split(RegExp(r'\s+/\s+'))) {
+      final value = detail.trim();
+      if (value.isNotEmpty && shown.add(value.toLowerCase())) {
+        entries
+            .add(OrderModifierDisplayEntry(groupName: '', optionName: value));
+      }
+    }
+    return entries;
+  }
 
   final List<OrderModifierDisplayEntry> entries;
   final bool compact;
