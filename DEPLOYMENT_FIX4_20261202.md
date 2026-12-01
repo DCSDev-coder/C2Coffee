@@ -1,7 +1,7 @@
 # Fix4 release preparation — 2 December 2026
 
 Deployment window: after 00:00 on 2 December 2026, Asia/Kuala_Lumpur.
-This record captures preparation, not authorization or evidence of cutover.
+The original window was moved forward on 1 December by the user's explicit instruction because the cafe was closed. The operator-reported cutover evidence is recorded below.
 
 ## Exact deployment inputs
 
@@ -38,3 +38,15 @@ At the window recheck health, exact images, effective configuration and schema. 
 Verify API/Admin health, existing phone session and renewal, scheduling, checkout and payment callbacks after cutover. Real device, provider and printer checks remain distinct from isolated results. Top-up late-original payments require manual CHIP refund review, not automatic refunds or extra wallet credit. Mobile source changes require a separate signed app release; API/Admin deployment does not update installed apps.
 
 API rollback uses the preserved top-up recovery image with the original configuration. Do not automatically restore a database dump over newer orders. Older backups and earlier import rehearsals do not replace the fresh cutover recovery point.
+
+## Operator-reported production cutover — 1 December 2026
+
+- Fresh database dump completed at 14:41:40 UTC (22:41:40 Malaysia), `/root/c2coffee-fix4-backup-VCgxWozy/c2coffee_app.sql.gz`, SHA-256 `4b2f1a2c4323438dfe872343744825f7d79c5c9847bd0749a0beb594bed10007` (30 MB compressed).
+- Fresh Admin archive completed at 14:42:28 UTC, `/root/c2coffee-fix4-admin-backup-6jfo8EqD/admin-site.tar.gz`, SHA-256 `dd61d0df8ed50a20e3b1476f52418252297d2e3a894d853666c3f3e0b48f1328` (154 MB compressed).
+- The database backup restored into a separate MySQL instance with networking and event scheduling disabled: 151 base tables, followed by successful migration 165 and history recording on the restored copy. The temporary server stopped; private restored data remains at `/var/tmp/c2-fix4-restore-OadaohEL`. This verifies import and migration, not complete row-level integrity or recovery of post-backup writes. Writer/callback coordination and an off-host copy were not established in the reported cutover steps.
+- Production migration 165 succeeded and its history row was returned; the new schedule table contained zero rows. No generic runner was used.
+- The Windows API container was replaced using the four prepared Compose files. Inspection returned exactly `sha256:f57223d61736ae9f1ab6205b6824182cc234c3a88b39981b41a39e38d2252806`, container healthy, local and public `/v1/health` reporting service/database OK. Top-up recovery is included in this verified image.
+- Admin publication reported success. Staged, live filesystem and public HTTPS entry-page hashes all matched `3b7b1f0ef3b3700323117cb5cab4882b77b4e7ace28457d9fcec24b91fc71ee6`. The user then showed the live signed-in Special Hours page with menu choices loaded.
+- The user opened the previously signed-in mobile app and reported no login prompt and normal behavior. Session renewal after the current access token expires remains to verify; this does not establish every customer's session behavior or the cause of the earlier unexpected logout.
+
+Remaining live checks: post-cutover reconciliation/error monitoring, session renewal, a controlled Special Hours schedule/checkout and voucher flow, actual top-up/provider recovery, and physical counter/printer behavior as applicable. No mobile-store publication is evidenced by this API/Admin deployment.
