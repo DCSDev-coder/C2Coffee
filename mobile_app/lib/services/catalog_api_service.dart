@@ -70,6 +70,7 @@ class StoreSummary {
   final DateTime? mobileOrderCutoffAt;
   final bool emergencyClosureActive;
   final DateTime? emergencyExpectedReopenAt;
+  final Map<String, dynamic>? weeklyHours;
 
   const StoreSummary({
     required this.id,
@@ -91,6 +92,7 @@ class StoreSummary {
     this.mobileOrderCutoffAt,
     this.emergencyClosureActive = false,
     this.emergencyExpectedReopenAt,
+    this.weeklyHours,
   });
 
   String get addressLabel => [
@@ -124,6 +126,9 @@ class StoreSummary {
         json['mobile_order_cutoff_at'] as String? ?? '',
       )?.toLocal(),
       emergencyClosureActive: json['emergency_closure_active'] == true,
+      weeklyHours: json['weekly_hours'] is Map
+          ? Map<String, dynamic>.from(json['weekly_hours'] as Map)
+          : null,
       emergencyExpectedReopenAt: DateTime.tryParse(
         json['emergency_expected_reopen_at'] as String? ?? '',
       )?.toLocal(),
@@ -139,6 +144,7 @@ class CatalogMenuItem {
   final String basePriceRm;
   final int basePriceToken;
   final int? scheduledPriceId;
+  final String? scheduledPriceName;
   final int baseCaloriesKcal;
   final String? imageUrl;
   final String? colorHex;
@@ -181,6 +187,7 @@ class CatalogMenuItem {
     required this.basePriceRm,
     required this.basePriceToken,
     this.scheduledPriceId,
+    this.scheduledPriceName,
     required this.baseCaloriesKcal,
     required this.imageUrl,
     required this.colorHex,
@@ -230,6 +237,7 @@ class CatalogMenuItem {
       basePriceRm: json['base_price_rm'] as String? ?? '0.00',
       basePriceToken: (json['base_price_token'] as num?)?.toInt() ?? 0,
       scheduledPriceId: (json['scheduled_price_id'] as num?)?.toInt(),
+      scheduledPriceName: json['scheduled_price_name'] as String?,
       baseCaloriesKcal: readCatalogInt(json['base_calories_kcal']),
       imageUrl: json['image_url'] as String?,
       colorHex: json['color_hex'] as String?,

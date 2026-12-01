@@ -30,7 +30,7 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout, currentTenant, current
     { name: 'Orders', icon: ShoppingBag, section: 'Daily work' },
     { name: 'Customers', icon: Users, section: 'Daily work' },
     { name: 'Menu', icon: Coffee, section: 'Products' },
-    { name: 'Mobile Scheduled Prices', icon: Coffee, section: 'Products' },
+    { name: 'Mobile Scheduled Prices', label: 'Special Hours', icon: Coffee, section: 'Products' },
     { name: 'Options & Nutrition', icon: SlidersHorizontal, section: 'Products' },
     { name: 'Suppliers', icon: Truck, section: 'Products' },
     { name: 'Stock Recipes', icon: Link2, section: 'Products' },
@@ -174,7 +174,7 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout, currentTenant, current
                 <div className={`w-5 h-5 flex items-center justify-center transition-transform duration-200 ${isActive ? 'scale-110 text-emerald-300' : 'group-hover:scale-105'}`}>
                   <Icon size={18} strokeWidth={2.5} className="opacity-90" />
                 </div>
-                <span>{item.name}</span>
+                <span>{item.label || item.name}</span>
                 {item.name === 'Data Retention' && retentionDueCount > 0 && (
                   <span className="ml-auto rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-950" title={`${retentionDueCount} retention item(s) need attention`}>
                     {retentionDueCount > 99 ? '99+' : retentionDueCount}

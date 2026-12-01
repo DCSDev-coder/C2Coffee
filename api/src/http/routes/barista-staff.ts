@@ -644,9 +644,19 @@ export async function registerBaristaStaffRoutes(app: FastifyInstance) {
         userId: Number(order.user_id),
         type: 'order_cancellation_requested',
         title: 'Store cancellation review started',
-        body: 'The store has requested cancellation of your order. The team will review it before preparation starts.'
+        body: 'The store has requested cancellation of your order. The team will review the request.'
       });
       await connection.commit();
+      try {
+        await deliverPushToUser({
+          userId: Number(order.user_id),
+          title: 'Store cancellation review started',
+          body: 'The store has requested cancellation of your order. The team will review the request.',
+          data: { type: 'order_cancellation_requested', order_ref: orderRef }
+        });
+      } catch (error) {
+        request.log.warn({ err: error, orderRef }, 'Cancellation request push delivery failed.');
+      }
       return reply.send({ status: 'pending', cancellation_request_id: inserted.insertId });
     } catch (error) {
       await connection.rollback();

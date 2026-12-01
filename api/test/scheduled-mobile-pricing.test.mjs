@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isMobilePriceWindowActive, mobilePriceWindowsOverlap, voucherEligibleTotals, loadScheduledMobilePrices, scheduledPriceVoucherDiscount } from '../dist/services/scheduled-mobile-pricing.js';
+import { checkoutScheduledPrice, isMobilePriceWindowActive, mobilePriceWindowsOverlap, voucherEligibleTotals, loadScheduledMobilePrices, scheduledPriceVoucherDiscount } from '../dist/services/scheduled-mobile-pricing.js';
+
+test('legacy checkout uses regular prices and preserves regular voucher eligibility', () => {
+  const promotion = { scheduleId: 7, name: 'Special Hours', menuItemId: 8, priceRm: '3.00', priceTokens: 3 };
+  const legacyPrice = checkoutScheduledPrice(false, promotion);
+  const updatedPrice = checkoutScheduledPrice(true, promotion);
+  assert.equal(legacyPrice, undefined);
+  assert.deepEqual(updatedPrice, promotion);
+  assert.deepEqual(voucherEligibleTotals([
+    { specialPriceActive: legacyPrice != null, quantity: 1, basePriceRm: 13.9, modifierRm: 0, tokenPrice: 13, modifierTokens: 0 }
+  ]), { rm: 13.9, tokens: 13 });
+  assert.deepEqual(voucherEligibleTotals([
+    { specialPriceActive: updatedPrice != null, quantity: 1, basePriceRm: 3, modifierRm: 0, tokenPrice: 3, modifierTokens: 0 }
+  ]), { rm: 0, tokens: 0 });
+});
 
 test('mobile price windows use outlet local time with an exclusive end', () => {
   const lunch = { days: [1], startMinute: 660, endMinute: 840 };
@@ -41,13 +55,13 @@ test('overlap respects bounded campaign dates including overnight spillover', ()
 });
 
 test('scheduled prices are resolved at outlet time and overlapping active rows fail safely', async () => {
-  const row = { id: 4, menu_item_id: 8, weekday_mask: 1, start_minute: 660,
+  const row = { id: 4, name: 'Afternoon Treat', menu_item_id: 8, weekday_mask: 1, start_minute: 660,
     end_minute: 840, start_date: null, end_date: null, price_rm: '10.00',
     price_tokens: 10, timezone: 'Asia/Kuala_Lumpur' };
   const now = new Date('2026-11-30T03:00:00Z');
   const connection = { query: async () => [[row]] };
   const prices = await loadScheduledMobilePrices(connection, 2, now);
-  assert.deepEqual(prices.get(8), { scheduleId: 4, menuItemId: 8, priceRm: '10.00', priceTokens: 10 });
+  assert.deepEqual(prices.get(8), { scheduleId: 4, name: 'Afternoon Treat', menuItemId: 8, priceRm: '10.00', priceTokens: 10 });
   await assert.rejects(loadScheduledMobilePrices({ query: async () => [[row, { ...row, id: 5 }]] }, 2, now), /Overlapping/);
 });
 

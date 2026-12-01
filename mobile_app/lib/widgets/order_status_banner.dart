@@ -6,6 +6,7 @@ import '../utils/global_state.dart';
 import '../services/customer_data_service.dart';
 import 'custom_bottom_nav.dart';
 import 'floating_checkout_bar.dart';
+import 'order_item_modifiers.dart';
 
 class OrderStatusBanner extends StatefulWidget {
   final double? bottomOffset;
@@ -331,6 +332,46 @@ class _OrderStatusBannerState extends State<OrderStatusBanner>
                 ),
               ],
             ),
+            if (order.items.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...order.items.take(2).map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.lineType == 'promotional_addon'
+                                ? '🎁 Promotional gift: ${item.name}'
+                                : '${item.quantity}x ${item.name}',
+                            style: const TextStyle(
+                              fontFamily: 'Afacad',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          OrderItemModifiersView(
+                            modifiers: item.modifiers,
+                            compact: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              if (order.items.length > 2)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    '+ ${order.items.length - 2} more item(s)',
+                    style: const TextStyle(
+                      fontFamily: 'Afacad',
+                      fontSize: 12.5,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+            ],
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),

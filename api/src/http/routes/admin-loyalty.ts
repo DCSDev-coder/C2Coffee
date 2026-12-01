@@ -246,6 +246,19 @@ async function validateTierRewardVoucher(
 }
 
 export async function registerAdminLoyaltyRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/v1/admin/loyalty/topup-payment-reviews', { preHandler: [authenticateAdminRequest] }, async (request) => {
+    const [reviews] = await mysqlPool.execute<RowDataPacket[]>(
+      `SELECT tt.topup_ref, tt.user_id, p.provider_bill_id, p.amount_rm, p.status,
+              e.process_result, e.created_at
+       FROM payment_events e JOIN payments p ON p.id = e.payment_id
+       JOIN token_topups tt ON tt.id = p.topup_id
+       WHERE e.event_type = 'chip_topup_recovery' AND e.process_result = 'late_payment_review'
+         AND p.status NOT IN ('refunded')
+         AND EXISTS (SELECT 1 FROM customer_tenant_memberships c WHERE c.user_id = tt.user_id AND c.tenant_id = :tenantId)
+       ORDER BY e.created_at LIMIT 250`, { tenantId: request.adminAuth.tenantId }
+    );
+    return { reviews };
+  });
   app.get('/v1/admin/loyalty/subsidy-policies', { preHandler: [authenticateAdminRequest] }, async (request) => {
     requireAdminRole(request, 'super_admin');
     const current = currentEmployeeAllowancePeriod();

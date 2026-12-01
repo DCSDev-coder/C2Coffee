@@ -14,6 +14,7 @@ import '../utils/app_notification.dart';
 import '../utils/global_state.dart';
 import '../widgets/custom_bottom_nav.dart';
 import '../widgets/floating_checkout_bar.dart';
+import '../widgets/order_item_modifiers.dart';
 import '../widgets/order_status_banner.dart';
 import 'home_page.dart';
 import 'menu_page.dart';
@@ -628,21 +629,43 @@ class _OrdersPageState extends State<OrdersPage>
             ),
           ),
           const SizedBox(height: 8),
-          ...order.items.take(3).map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
+          ...order.items.take(3).map((item) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
                     item.lineType == 'promotional_addon'
                         ? '🎁 Promotional gift: ${item.name}'
                         : '${item.quantity}x ${item.name}',
                     style: const TextStyle(
                       fontFamily: 'Afacad',
                       fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       color: Colors.black87,
                     ),
                   ),
+                  OrderItemModifiersView(
+                    modifiers: item.modifiers,
+                    compact: true,
+                  ),
+                ],
+              ),
+            );
+          }),
+          if (order.items.length > 3)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                '+ ${order.items.length - 3} more item(s)',
+                style: const TextStyle(
+                  fontFamily: 'Afacad',
+                  fontSize: 13.5,
+                  color: Colors.black54,
                 ),
               ),
+            ),
           const SizedBox(height: 12),
           if (isActive) ...[
             Row(

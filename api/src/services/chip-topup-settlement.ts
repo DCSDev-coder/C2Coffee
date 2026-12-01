@@ -298,6 +298,33 @@ export async function settleChipTopUpPurchase(
     const amountMatches = amountCents === expectedAmountCents;
     const eventPayloadHash = crypto.createHash('sha256').update(JSON.stringify(purchase)).digest('hex');
 
+    const [recoveryRows] = await connection.execute<Array<RowDataPacket & { id: number }>>(
+      `SELECT id FROM payment_events WHERE payment_id = :paymentId AND event_type = 'chip_topup_recovery' LIMIT 1 FOR UPDATE`,
+      { paymentId: payment.payment_id }
+    );
+    if (isPaid && recoveryRows[0]) {
+      // A replaced checkout can still collect money. Preserve the receipt of
+      // funds, but never credit a second wallet top-up or reward automatically.
+      if (payment.payment_status !== 'paid' && payment.payment_status !== 'refunded') {
+        await connection.execute(`UPDATE payments SET status = 'paid', paid_at = UTC_TIMESTAMP() WHERE id = :paymentId`, { paymentId: payment.payment_id });
+        await connection.execute(`UPDATE token_topups SET status = 'refund_needs_review' WHERE id = :topupId`, { topupId: payment.topup_id });
+        await connection.execute(`UPDATE payment_events SET process_result = 'late_payment_review' WHERE id = :id`, { id: recoveryRows[0].id });
+        await createUserNotification(connection, {
+          userId: payment.user_id, type: 'token_topup_review', title: 'Previous payment received',
+          body: 'Your previous payment arrived after you started a replacement. Please contact C2 support to arrange a refund. No tokens were added for this payment.',
+          data: { topup_ref: payment.topup_ref, status: 'refund_needs_review' },
+          deliveryKey: `token_topup_review:${payment.topup_id}:late_payment`
+        });
+      }
+      await connection.commit();
+      committed = true;
+      return { received: true, credited: false, needs_review: true };
+    }
+    if (recoveryRows[0] && (chipTerminalFailure(status) || isRefunded)) {
+      await connection.execute(`UPDATE payment_events SET process_result = :result WHERE id = :id AND process_result = 'watching'`,
+        { id: recoveryRows[0].id, result: 'provider_closed' });
+    }
+
     if (isRefunded || isPartiallyRefunded) {
       if (payment.payment_status === 'refunded' && payment.topup_status === 'refunded') {
         await connection.commit();

@@ -40,6 +40,7 @@ class CatalogPresentation {
       'tokenPrice': item.basePriceToken,
       'basePriceToken': item.basePriceToken,
       'scheduledPriceId': item.scheduledPriceId,
+      'scheduledPriceName': item.scheduledPriceName,
       // The menu advertises the price a customer pays with the selections
       // preselected by the customization screen, not only the item base.
       'displayPriceRm': startingPriceRm.toStringAsFixed(2),

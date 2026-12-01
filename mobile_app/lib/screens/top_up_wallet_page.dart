@@ -353,7 +353,7 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Start a new payment?'),
         content: const Text(
-          'We will check your previous payment first. If it was successful, your tokens will be added. If not, we will close that payment safely before you continue.',
+          'We will check your previous payment first. If it has completed, your tokens will be added. Otherwise you can choose another payment method. If your previous payment arrives later, please contact C2 support to arrange a refund.',
         ),
         actions: [
           TextButton(
@@ -421,7 +421,7 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
       if (!mounted) return;
       AppNotification.showInfo(
         context,
-        'Your previous payment is closed. Choose a payment method to continue.',
+        'You can now choose a payment method. Any late payment from the previous attempt will be reviewed by C2 support.',
       );
     } on ApiException catch (error) {
       if (mounted) AppNotification.showError(context, _friendlyMessage(error));

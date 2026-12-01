@@ -18,7 +18,9 @@ import '../utils/app_colors.dart';
 import '../utils/global_state.dart';
 import '../widgets/app_page_shell.dart';
 import '../widgets/catalog_product_image.dart';
+import '../widgets/order_item_modifiers.dart';
 import '../widgets/payment_service_notice_popup.dart';
+import '../widgets/special_hours_label.dart';
 import '../widgets/voucher_modal.dart';
 import 'loading_order_page.dart';
 import 'order_status_detail_page.dart';
@@ -1436,18 +1438,16 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
                           ),
                         ],
                       ),
-                      if (hasDetails) ...[
+                      if (item.scheduledPriceId != null) ...[
                         const SizedBox(height: 6),
-                        Text(
-                          item.displayDetails!.trim(),
-                          style: const TextStyle(
-                            fontFamily: 'Afacad',
-                            fontSize: 12.5,
-                            color: Colors.black54,
-                            height: 1.25,
-                          ),
-                        ),
+                        SpecialHoursLabel(name: item.scheduledPriceName),
                       ],
+                      if (item.modifiers.isNotEmpty || hasDetails)
+                        OrderItemModifiersView.fromCartModifiers(
+                          modifiers: item.modifiers,
+                          displayDetails: item.displayDetails,
+                          compact: true,
+                        ),
                       const SizedBox(height: 8),
                       InkWell(
                         onTap: () => _showEditRemarksDialog(item),
@@ -2078,17 +2078,16 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
             ),
           ],
         ),
-        if (hasDetails) ...[
-          const SizedBox(height: 2),
-          Text(
-            item.displayDetails!.trim(),
-            style: const TextStyle(
-              fontFamily: 'Afacad',
-              fontSize: 12.5,
-              color: Colors.black54,
-            ),
-          ),
+        if (item.scheduledPriceId != null) ...[
+          const SizedBox(height: 4),
+          SpecialHoursLabel(name: item.scheduledPriceName),
         ],
+        if (item.modifiers.isNotEmpty || hasDetails)
+          OrderItemModifiersView.fromCartModifiers(
+            modifiers: item.modifiers,
+            displayDetails: item.displayDetails,
+            compact: true,
+          ),
         if (hasItemVoucherDiscount) ...[
           const SizedBox(height: 4),
           Container(
@@ -2365,7 +2364,7 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
         accessToken: accessToken, storeId: snapshot.storeId,
       );
       final menuItems = {for (final category in categories) for (final item in category.items) item.id: item};
-      final prices = <int, ({double rm, int tokens, int? scheduleId})>{};
+      final prices = <int, ({double rm, int tokens, int? scheduleId, String? scheduleName})>{};
       var changed = false;
       for (final item in snapshot.items) {
         final latest = menuItems[item.menuItemId];
@@ -2373,8 +2372,8 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
         if (latest == null || !latest.isOrderable || rm == null) {
           throw ApiException('An item is no longer available. Please review your cart.', code: 'menu_item_not_available');
         }
-        prices[item.menuItemId] = (rm: rm, tokens: latest.basePriceToken, scheduleId: latest.scheduledPriceId);
-        if ((rm - item.basePriceRm).abs() > 0.001 || latest.basePriceToken != item.tokenPrice || latest.scheduledPriceId != item.scheduledPriceId) changed = true;
+        prices[item.menuItemId] = (rm: rm, tokens: latest.basePriceToken, scheduleId: latest.scheduledPriceId, scheduleName: latest.scheduledPriceName);
+        if ((rm - item.basePriceRm).abs() > 0.001 || latest.basePriceToken != item.tokenPrice || latest.scheduledPriceId != item.scheduledPriceId || latest.scheduledPriceName != item.scheduledPriceName) changed = true;
       }
       if (changed) {
         if (!mounted) return;

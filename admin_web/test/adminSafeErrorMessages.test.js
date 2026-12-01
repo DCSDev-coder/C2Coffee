@@ -33,4 +33,11 @@ test('admin errors keep curated operational guidance', () => {
     ),
     'No active customer account was found for that phone number.',
   );
+  assert.equal(
+    formatAdminErrorMessage(
+      { error: { code: 'mobile_price_schedule_conflict', message: 'untrusted detail' } },
+      response(409),
+    ),
+    'One or more selected items already have special hours that overlap at this outlet. Check the existing schedules and choose a different time. No items were saved.',
+  );
 });

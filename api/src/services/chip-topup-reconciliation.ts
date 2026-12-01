@@ -42,6 +42,10 @@ export async function runChipTopUpReconciliationSweep(limit = 25): Promise<ChipT
          OR tt.status = 'refund_needs_review'
        )
        AND p.created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)
+       OR (p.provider = 'chip' AND p.provider_bill_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = p.id
+                       AND e.event_type = 'chip_topup_recovery' AND e.process_result = 'watching')
+           AND (p.provider_checked_at IS NULL OR p.provider_checked_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 MINUTE)))
      ORDER BY CASE WHEN tt.status = 'pending_payment' THEN 0 ELSE 1 END,
               COALESCE(p.provider_checked_at, p.created_at) ASC, p.id ASC
      LIMIT ${safeLimit}`
@@ -59,7 +63,11 @@ export async function runChipTopUpReconciliationSweep(limit = 25): Promise<ChipT
         { paymentId: row.payment_id }
       );
       if (!needsSettlement(purchase.status) && row.expires_at && row.expires_at.getTime() <= Date.now()) {
-        purchase = await cancelChipPurchase(row.provider_bill_id);
+        try {
+          purchase = await cancelChipPurchase(row.provider_bill_id);
+        } catch {
+          purchase = await getChipPurchase(row.provider_bill_id);
+        }
       }
       if (!needsSettlement(purchase.status)) {
         unchanged += 1;

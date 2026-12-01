@@ -17,6 +17,7 @@ import {
   type ChipPaymentMethod
 } from '../../payments/chip-client.js';
 import { topUpRequestSchema } from '../../payments/topup-request.js';
+import { detachTopUpForRetry } from '../../services/topup-recovery.js';
 import { chipTerminalFailure, settleChipTopUpPurchase } from '../../services/chip-topup-settlement.js';
 import { settleChipMobilePurchase } from '../../services/chip-counter-settlement.js';
 import { settleChipGiftCardPurchase } from '../../services/chip-gift-card-settlement.js';
@@ -519,14 +520,15 @@ export async function registerTopUpRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     if (!shouldSettlePurchaseStatus(purchase.status)) {
-      request.log.warn({ topupRef: params.topupRef, chipStatus: purchase.status ?? null }, 'CHIP purchase remains non-terminal after cancel attempt');
-      throw new ApiError(409, 'topup_payment_still_pending', 'We are still checking your previous payment. Please try again shortly.');
+      if (!['created', 'sent', 'viewed', 'pending_execute'].includes(String(purchase.status))) {
+        throw new ApiError(409, 'topup_payment_still_pending', 'We could not confirm the payment status. Please try again shortly.');
+      }
+      await detachTopUpForRetry(params.topupRef, request.auth.userId, topup.provider_bill_id);
+    } else {
+      await settleChipTopUpPurchase(topup.provider_bill_id, purchase, {
+        eventSource: 'customer_new_payment', logger: request.log
+      });
     }
-
-    await settleChipTopUpPurchase(topup.provider_bill_id, purchase, {
-      eventSource: 'customer_new_payment',
-      logger: request.log
-    });
     topup = await loadCustomerTopUp(params.topupRef, request.auth.userId);
     if (!topup) throw new ApiError(404, 'topup_not_found', 'Top-up was not found.');
     return {
