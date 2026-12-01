@@ -142,7 +142,7 @@ class _MainLayoutState extends State<MainLayout> {
               TopNotice.info(
                 context,
                 action == 'mark_out_of_stock'
-                    ? 'Selected items marked out of stock.'
+                    ? 'Selected items marked sold out.'
                     : 'Items kept available.',
               );
             }

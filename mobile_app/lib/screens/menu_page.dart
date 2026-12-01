@@ -1751,7 +1751,7 @@ class _MenuPageState extends State<MenuPage> {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
-                              'Out of stock',
+                              'Sold out',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,

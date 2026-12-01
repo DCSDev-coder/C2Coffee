@@ -94,7 +94,7 @@ class _MenuAvailabilityPageState extends State<MenuAvailabilityPage> {
         context,
         newValue
             ? '${option.name} is now available for customer orders.'
-            : '${option.name} marked out of stock. Customer choices adapt automatically.',
+            : '${option.name} marked sold out. Customer choices adapt automatically.',
       );
     }
   }
@@ -147,7 +147,7 @@ class _MenuAvailabilityPageState extends State<MenuAvailabilityPage> {
         context,
         newValue
             ? '${item.name} is now available for ordering.'
-            : '${item.name} marked out of stock. Customers will still see it as unavailable.',
+            : '${item.name} marked sold out. Customers will still see it as unavailable.',
       );
     }
   }
@@ -203,7 +203,7 @@ class _MenuAvailabilityPageState extends State<MenuAvailabilityPage> {
                     BaristaPageHeader(
                       title: 'Menu Availability',
                       subtitle:
-                          'Check this list before each shift. Mark unavailable items out of stock; they stay visible to customers but cannot be ordered.',
+                          'Check this list before each shift. Mark unavailable items sold out; they stay visible to customers but cannot be ordered.',
                       onRefresh: _load,
                       refreshTooltip: 'Refresh availability',
                       bottom: Align(
@@ -713,7 +713,7 @@ class _MenuAvailabilityPageState extends State<MenuAvailabilityPage> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isInStock ? 'In Stock' : 'Out of Stock',
+                        isInStock ? 'In Stock' : 'Sold Out',
                         style: TextStyle(
                           fontFamily: 'Afacad',
                           fontSize: 11,
@@ -838,7 +838,7 @@ class _MenuAvailabilityPageState extends State<MenuAvailabilityPage> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                isInStock ? 'In Stock' : 'Out of Stock',
+                                isInStock ? 'In Stock' : 'Sold Out',
                                 style: TextStyle(
                                   fontFamily: 'Afacad',
                                   fontSize: 11.5,

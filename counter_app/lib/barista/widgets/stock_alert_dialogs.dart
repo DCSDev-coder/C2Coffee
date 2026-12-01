@@ -26,7 +26,7 @@ String _baristaActionLabel(String action) {
     case 'keep_available':
       return 'Kept available';
     case 'mark_out_of_stock':
-      return 'Marked out of stock';
+      return 'Marked sold out';
     default:
       return action;
   }
@@ -439,7 +439,7 @@ class _StockAlertActionDialogState extends State<StockAlertActionDialog> {
                             ),
                             child: Text(
                               isEmpty
-                                  ? 'INGREDIENT OUT OF STOCK'
+                                  ? 'INGREDIENT SOLD OUT'
                                   : 'LOW STOCK WARNING',
                               style: TextStyle(
                                 color: statusColor,
@@ -527,7 +527,7 @@ class _StockAlertActionDialogState extends State<StockAlertActionDialog> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Nothing is turned off automatically. Select any affected menu items or options to mark them out of stock.',
+                                'Nothing is turned off automatically. Select any affected menu items or options to mark them sold out.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   height: 1.4,
@@ -728,8 +728,8 @@ class _StockAlertActionDialogState extends State<StockAlertActionDialog> {
                         _submitting
                             ? 'Updating...'
                             : _selectedCount > 0
-                            ? 'Mark out of stock ($_selectedCount)'
-                            : 'Mark selected out of stock',
+                            ? 'Mark sold out ($_selectedCount)'
+                            : 'Mark selected sold out',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -980,7 +980,7 @@ class _SelectableItemRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: const Text(
-                    'Out of stock',
+                    'Sold out',
                     style: TextStyle(
                       color: Color(0xFFB91C1C),
                       fontSize: 11,
