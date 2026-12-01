@@ -14,7 +14,7 @@ import { ApiError } from '../errors.js';
 import { createUserNotification } from '../notifications.js';
 import { z } from 'zod';
 import { resolveBaristaShiftAccess } from '../../services/barista-shift-access.js';
-import { consumeInventoryForOrder, releaseInventoryForOrder, reverseInventoryForOrder } from '../../services/inventory.js';
+import { consumeInventoryForOrder, releaseInventoryForOrder, releaseReservedInventoryForPartialRefund, reverseInventoryForOrder } from '../../services/inventory.js';
 import { restoreGiftCardForRefund } from '../../services/gift-cards.js';
 import { isComplimentaryOrder, restoreVoucherForCancelledOrder } from '../../services/order-voucher.js';
 import { deliverQueuedOrderReceiptEmail, queueOrderReceiptEmail } from '../../services/order-receipt-email.js';
@@ -2053,6 +2053,7 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
             refund.user_id,
             request.adminAuth.adminUserId
           );
+          await releaseReservedInventoryForPartialRefund(connection, refund.id, refund.order_id);
           await createUserNotification(connection, {
             userId: refund.user_id,
             type: 'refund_completed',
@@ -2200,6 +2201,7 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
             refund.user_id,
             request.adminAuth.adminUserId
           );
+          await releaseReservedInventoryForPartialRefund(connection, refund.id, refund.order_id);
         } else {
           await connection.execute(
             `UPDATE orders SET status = 'refunded', updated_at = UTC_TIMESTAMP() WHERE id = :orderId`,

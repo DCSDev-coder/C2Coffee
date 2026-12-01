@@ -27,6 +27,13 @@ type StockRow = RowDataPacket & {
   average_unit_cost_rm: string;
 };
 
+type PartialRefundRequirementRow = RowDataPacket & {
+  tenant_id: number;
+  store_id: number;
+  inventory_item_id: number;
+  release_quantity: string;
+};
+
 function quantity(value: unknown): number {
   return Math.round((Number(value) + Number.EPSILON) * 1000) / 1000;
 }
@@ -250,6 +257,109 @@ export async function releaseInventoryForOrder(
     });
   }
   return { releasedComponents: allocations.length };
+}
+
+/**
+ * Releases only the reservation attributable to a partial refund. A partial
+ * financial refund is not proof that prepared ingredients were returned, so
+ * consumed allocations are recorded as not releasable and are never restocked
+ * automatically. The audit table makes retries idempotent per refund/item.
+ */
+export async function releaseReservedInventoryForPartialRefund(
+  connection: PoolConnection,
+  refundId: number,
+  orderId: number
+): Promise<{ releasedComponents: number; skippedConsumedComponents: number }> {
+  const [requirements] = await connection.query<PartialRefundRequirementRow[]>(
+    `SELECT usage_lines.tenant_id, usage_lines.store_id, usage_lines.inventory_item_id,
+            CAST(SUM(usage_lines.total_quantity * refund_items.quantity / order_items.quantity) AS CHAR) AS release_quantity
+       FROM refund_items
+       JOIN order_items ON order_items.id = refund_items.order_item_id
+       JOIN inventory_order_usage_lines usage_lines
+         ON usage_lines.order_item_id = refund_items.order_item_id
+      WHERE refund_items.refund_id = :refundId
+        AND order_items.order_id = :orderId
+      GROUP BY usage_lines.tenant_id, usage_lines.store_id, usage_lines.inventory_item_id
+     HAVING SUM(usage_lines.total_quantity * refund_items.quantity / order_items.quantity) > 0
+      ORDER BY usage_lines.inventory_item_id`,
+    { refundId, orderId }
+  );
+
+  let releasedComponents = 0;
+  let skippedConsumedComponents = 0;
+  for (const requirement of requirements) {
+    const [existing] = await connection.query<Array<RowDataPacket & { id: number }>>(
+      `SELECT id
+         FROM inventory_refund_reservation_releases
+        WHERE refund_id = :refundId AND inventory_item_id = :inventoryItemId
+        LIMIT 1
+        FOR UPDATE`,
+      { refundId, inventoryItemId: requirement.inventory_item_id }
+    );
+    if (existing[0]) continue;
+
+    const [allocations] = await connection.query<AllocationRow[]>(
+      `SELECT id, tenant_id, store_id, inventory_item_id,
+              CAST(quantity AS CHAR) AS quantity, status
+         FROM inventory_order_allocations
+        WHERE order_id = :orderId AND inventory_item_id = :inventoryItemId
+        LIMIT 1
+        FOR UPDATE`,
+      { orderId, inventoryItemId: requirement.inventory_item_id }
+    );
+    const allocation = allocations[0];
+    const requested = quantity(requirement.release_quantity);
+    const releasable = allocation?.status === 'reserved'
+      ? Math.min(requested, quantity(allocation.quantity))
+      : 0;
+
+    if (allocation && releasable > 0) {
+      await lockStock(connection, allocation.tenant_id, allocation.store_id, allocation.inventory_item_id);
+      await connection.execute(
+        `UPDATE inventory_store_stocks
+            SET reserved_quantity = GREATEST(0, reserved_quantity - :amount)
+          WHERE store_id = :storeId AND inventory_item_id = :inventoryItemId`,
+        { amount: releasable, storeId: allocation.store_id, inventoryItemId: allocation.inventory_item_id }
+      );
+      if (releasable >= quantity(allocation.quantity)) {
+        await connection.execute(
+          `UPDATE inventory_order_allocations
+              SET status = 'released', released_at = UTC_TIMESTAMP()
+            WHERE id = :allocationId AND status = 'reserved'`,
+          { allocationId: allocation.id }
+        );
+      } else {
+        await connection.execute(
+          `UPDATE inventory_order_allocations
+              SET quantity = quantity - :amount
+            WHERE id = :allocationId AND status = 'reserved' AND quantity > :amount`,
+          { allocationId: allocation.id, amount: releasable }
+        );
+      }
+      await evaluateAndRaiseStockAlerts(connection, {
+        tenantId: allocation.tenant_id,
+        storeId: allocation.store_id,
+        inventoryItemIds: [allocation.inventory_item_id]
+      });
+      releasedComponents += 1;
+    } else if (allocation?.status === 'consumed') {
+      skippedConsumedComponents += 1;
+    }
+
+    await connection.execute(
+      `INSERT INTO inventory_refund_reservation_releases
+         (refund_id, order_id, inventory_item_id, released_quantity, outcome, created_at)
+       VALUES (:refundId, :orderId, :inventoryItemId, :releasedQuantity, :outcome, UTC_TIMESTAMP())`,
+      {
+        refundId,
+        orderId,
+        inventoryItemId: requirement.inventory_item_id,
+        releasedQuantity: releasable,
+        outcome: releasable > 0 ? 'released' : 'not_reserved'
+      }
+    );
+  }
+  return { releasedComponents, skippedConsumedComponents };
 }
 
 export async function consumeInventoryForOrder(
