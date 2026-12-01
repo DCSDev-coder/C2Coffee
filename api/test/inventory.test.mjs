@@ -74,7 +74,7 @@ test('collection consumes a prior reservation, allows shortfall, and writes an i
 });
 
 test('customer catalog never auto-disables availability_status from ingredient stock', async () => {
-  const catalog = await source('src/http/routes/catalog.ts');
+  const catalog = await source('dist/http/routes/catalog.js');
   assert.doesNotMatch(catalog, /loadRecipeAvailabilityIssues/);
   assert.match(catalog, /item\.availability_status = item\.is_available \? "available" : "sold_out"/);
 });
@@ -165,16 +165,16 @@ test('catalog availability follows the outlet manual switch without reading ingr
 });
 
 test('inventory administration is tenant scoped and order lifecycle hooks cover both channels', async () => {
-  const admin = await source('src/http/routes/admin-inventory.ts');
+  const admin = await source('dist/http/routes/admin-inventory.js');
   assert.match(admin, /requireAnyAdminRole\(request, \['super_admin', 'operations_admin'\]\)/);
   assert.match(admin, /tenant_id = :tenantId/);
   assert.match(admin, /r\.tenant_id = :tenantId/);
   assert.doesNotMatch(admin, /c\.tenant_id/);
   assert.match(admin, /admin_audit_logs/);
 
-  const mobile = await source('src/http/routes/checkout.ts');
-  const counter = await source('src/http/routes/counter-payments.ts');
-  const orders = await source('src/http/routes/admin-orders.ts');
+  const mobile = await source('dist/http/routes/checkout.js');
+  const counter = await source('dist/http/routes/counter-payments.js');
+  const orders = await source('dist/http/routes/admin-orders.js');
   assert.match(mobile, /reserveInventoryForOrder\(connection, orderId\)/);
   assert.match(counter, /reserveInventoryForOrder\(connection, orderId\)/);
   assert.match(mobile, /consumeInventoryForOrder\(connection, order\.id\)/);
@@ -183,7 +183,7 @@ test('inventory administration is tenant scoped and order lifecycle hooks cover 
 });
 
 test('stock lock selects average cost so collection can price the consumption movement', async () => {
-  const code = await source('src/services/inventory.ts');
+  const code = await source('dist/services/inventory.js');
   assert.match(code, /CAST\(average_unit_cost_rm AS CHAR\) AS average_unit_cost_rm/);
 });
 
