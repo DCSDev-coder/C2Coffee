@@ -126,11 +126,11 @@ void main() {
       expect(find.text('Peach Syrup'), findsOneWidget);
       expect(find.text('500 ml'), findsOneWidget);
       expect(find.text('750 ml'), findsOneWidget);
-      expect(find.text('Out of stock'), findsOneWidget);
+      expect(find.text('Sold out'), findsOneWidget);
       // 1 available menu item + 1 available option preselected = 2
-      expect(find.text('Mark out of stock (2)'), findsOneWidget);
+      expect(find.text('Mark sold out (2)'), findsOneWidget);
 
-      await tester.tap(find.text('Mark out of stock (2)'));
+      await tester.tap(find.text('Mark sold out (2)'));
       await tester.pumpAndSettle();
 
       expect(submittedAction, 'mark_out_of_stock');
