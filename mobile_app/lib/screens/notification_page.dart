@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../services/customer_data_service.dart';
 import '../services/notification_service.dart';
+import '../services/poster_notification_router.dart';
 import '../services/secure_session_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_notification.dart';
@@ -1045,6 +1046,15 @@ class _NotificationPageState extends State<NotificationPage> {
       case 'token_topup_review':
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const TopUpWalletPage()));
+      case 'marketing_poster':
+        final handled = await PosterNotificationRouter.openFromNotification(
+          context,
+          bannerId: notification.data['banner_id']?.toString(),
+          bannerCode: notification.data['banner_code']?.toString(),
+        );
+        if (!handled && mounted) {
+          _retry();
+        }
       default:
         _retry();
     }

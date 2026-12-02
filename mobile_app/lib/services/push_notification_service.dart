@@ -15,6 +15,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'auth_api_service.dart';
 import 'app_session_service.dart';
 import 'notification_service.dart';
+import 'poster_notification_router.dart';
 import 'secure_session_service.dart';
 import '../utils/app_notification.dart';
 import '../screens/my_rewards_page.dart';
@@ -269,14 +270,34 @@ class PushNotificationService {
         // Marketing copy is available in the notification inbox. Keep the
         // foreground alert generic so no malformed remote payload is rendered.
         _refreshNotificationInbox();
+        final bannerId = message.data['banner_id']?.toString();
+        final bannerCode = message.data['banner_code']?.toString();
+        void openPosterOrInbox() {
+          final navContext = AppNotification.navigatorKey.currentContext;
+          if (navContext == null) {
+            _openNotificationDestination(const NotificationPage());
+            return;
+          }
+          unawaited(
+            PosterNotificationRouter.openFromNotification(
+              navContext,
+              bannerId: bannerId,
+              bannerCode: bannerCode,
+            ).then((handled) {
+              if (!handled) {
+                _openNotificationDestination(const NotificationPage());
+              }
+            }),
+          );
+        }
         if (!opened) {
           AppNotification.showInfo(
             null,
             'A new C2 Coffee update is available in Notifications.',
-            onTap: () => _openNotificationDestination(const NotificationPage()),
+            onTap: openPosterOrInbox,
           );
         }
-        if (opened) _openNotificationDestination(const NotificationPage());
+        if (opened) openPosterOrInbox();
         break;
       case 'customer_message':
         _refreshNotificationInbox();
