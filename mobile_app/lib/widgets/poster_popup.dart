@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/catalog_api_service.dart';
+import '../services/marketing_poster_service.dart';
 import '../utils/app_colors.dart';
 import 'catalog_product_image.dart';
 
@@ -334,6 +335,12 @@ Future<bool> _waitUntilOwningRouteIsCurrent(BuildContext context) async {
 Future<void> showPosterPopup(BuildContext context,
     {HomeBanner? banner, VoidCallback? onClose, VoidCallback? onTap}) async {
   if (banner == null) {
+    onClose?.call();
+    return;
+  }
+
+  if (banner.bannerType == 'voucher' &&
+      await MarketingPosterService.wasVoucherApplied(banner.targetValue ?? '')) {
     onClose?.call();
     return;
   }

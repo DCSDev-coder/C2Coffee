@@ -76,6 +76,10 @@ const adminMenuCategoryUpsertSchema = z.object({
   is_active: z.coerce.boolean().optional().default(true)
 });
 
+const adminMenuCategoryReorderSchema = z.object({
+  category_ids: z.array(z.coerce.number().int().positive()).min(1)
+});
+
 const adminMenuImageUploadSchema = z.object({
   file_name: z.string().trim().min(1).max(255),
   mime_type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
@@ -1142,6 +1146,44 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
     );
 
     return { category: await loadMenuCategoryById(result.insertId) };
+  });
+
+  app.post('/v1/admin/menu/categories/reorder', { preHandler: authenticateAdminRequest }, async (request) => {
+    requireAnyAdminRole(request, ['super_admin', 'marketing_admin']);
+    const { category_ids: categoryIds } = adminMenuCategoryReorderSchema.parse(request.body);
+    const uniqueCategoryIds = [...new Set(categoryIds)];
+    const [rows] = await mysqlPool.query<Array<RowDataPacket & { id: number }>>(
+      'SELECT id FROM menu_categories'
+    );
+    const existingCategoryIds = new Set(rows.map((row) => Number(row.id)));
+    if (
+      uniqueCategoryIds.length !== categoryIds.length ||
+      uniqueCategoryIds.length !== existingCategoryIds.size ||
+      uniqueCategoryIds.some((id) => !existingCategoryIds.has(id))
+    ) {
+      throw new ApiError(400, 'invalid_menu_category_order', 'Refresh the menu categories and try ordering again.');
+    }
+
+    const connection = await mysqlPool.getConnection();
+    try {
+      await connection.beginTransaction();
+      for (const [index, categoryId] of uniqueCategoryIds.entries()) {
+        await connection.execute(
+          `UPDATE menu_categories
+              SET sort_order = :sortOrder
+            WHERE id = :categoryId`,
+          { categoryId, sortOrder: (index + 1) * 10 }
+        );
+      }
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+
+    return { ok: true };
   });
 
   app.patch('/v1/admin/menu/categories/:categoryId', { preHandler: authenticateAdminRequest }, async (request) => {

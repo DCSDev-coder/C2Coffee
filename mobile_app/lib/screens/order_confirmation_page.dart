@@ -10,6 +10,7 @@ import '../services/catalog_api_service.dart';
 import '../services/checkout_api_service.dart';
 import '../services/customer_data_service.dart';
 import '../services/payment_security.dart';
+import '../services/marketing_poster_service.dart';
 import '../services/promotion_api_service.dart';
 import '../services/secure_session_service.dart';
 import '../services/subsidy_checkout_policy.dart';
@@ -2433,6 +2434,10 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
 
       _session.applyCheckoutResult(checkoutResult);
       _cart.clear();
+      final appliedVoucherCode = _selectedVoucher?.template.code.trim() ?? '';
+      if (appliedVoucherCode.isNotEmpty) {
+        await MarketingPosterService.markVoucherApplied(appliedVoucherCode);
+      }
       globalOrderStatusVisible.value = true;
 
       if (_paymentMode == 'direct' && checkoutUrl != null) {

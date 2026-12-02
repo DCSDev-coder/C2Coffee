@@ -37,6 +37,7 @@ import {
   getAdminApiBaseUrl,
   uploadAdminMenuImage,
   updateAdminMenuCategory,
+  reorderAdminMenuCategories,
   updateAdminMenuSubcategory,
   updateAdminMenuItem,
   loadAdminOptionLibrary,
@@ -943,6 +944,28 @@ const Menu = () => {
       }
     } catch (error) {
       setErrorMessage(error.message || 'Unable to save main category.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const moveCategory = async (categoryId, direction) => {
+    const index = menuCategories.findIndex((category) => category.id === categoryId);
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= menuCategories.length || isSubmitting) return;
+
+    const nextCategories = [...menuCategories];
+    [nextCategories[index], nextCategories[targetIndex]] = [nextCategories[targetIndex], nextCategories[index]];
+    setMenuCategories(nextCategories);
+    setIsSubmitting(true);
+    setErrorMessage('');
+    try {
+      const response = await reorderAdminMenuCategories(nextCategories.map((category) => category.id));
+      if (Array.isArray(response?.categories)) setMenuCategories(response.categories);
+      showAdminSuccess('Menu category order updated.');
+    } catch (error) {
+      setErrorMessage(error.message || 'Unable to update menu category order.');
+      await loadMenu();
     } finally {
       setIsSubmitting(false);
     }
@@ -2472,24 +2495,30 @@ const Menu = () => {
               <div className="border-r border-gray-100 overflow-y-auto max-h-[70vh]">
                 <div className="p-4 space-y-3">
                   {menuCategories.map((category) => (
-                    <button
+                    <div
                       key={category.id}
-                      type="button"
-                      onClick={() => editCategory(category)}
                       className="w-full text-left rounded-xl border border-gray-200 px-4 py-3 hover:bg-gray-50"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <div>
+                        <button type="button" onClick={() => editCategory(category)} className="min-w-0 flex-1 text-left">
                           <p className="font-semibold text-gray-900">{category.name}</p>
                           <p className="text-[11px] text-gray-500">
                             {MENU_PRODUCT_KIND_OPTIONS.find((option) => option.value === category.product_kind_code)?.label || 'Other'} • {category.code}
                           </p>
+                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className={`px-2 py-1 rounded text-[10px] font-bold ${category.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                            {category.is_active ? 'Active' : 'Hidden'}
+                          </span>
+                          <button type="button" onClick={() => void moveCategory(category.id, -1)} disabled={isSubmitting || menuCategories.indexOf(category) === 0} className="rounded-lg p-1.5 text-gray-500 hover:bg-white hover:text-[#1F3A34] disabled:opacity-30" aria-label={`Move ${category.name} up`} title="Move up">
+                            <ArrowUp size={15} />
+                          </button>
+                          <button type="button" onClick={() => void moveCategory(category.id, 1)} disabled={isSubmitting || menuCategories.indexOf(category) === menuCategories.length - 1} className="rounded-lg p-1.5 text-gray-500 hover:bg-white hover:text-[#1F3A34] disabled:opacity-30" aria-label={`Move ${category.name} down`} title="Move down">
+                            <ArrowDown size={15} />
+                          </button>
                         </div>
-                        <span className={`px-2 py-1 rounded text-[10px] font-bold ${category.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                          {category.is_active ? 'Active' : 'Hidden'}
-                        </span>
                       </div>
-                    </button>
+                    </div>
                   ))}
                 </div>
               </div>

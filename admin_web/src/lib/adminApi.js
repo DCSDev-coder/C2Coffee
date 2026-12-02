@@ -836,6 +836,13 @@ export async function updateAdminMenuCategory(categoryId, payload) {
   });
 }
 
+export async function reorderAdminMenuCategories(categoryIds) {
+  return adminRequest("/v1/admin/menu/categories/reorder", {
+    method: "POST",
+    body: JSON.stringify({ category_ids: categoryIds }),
+  });
+}
+
 export async function updateAdminMenuSubcategory(subcategoryId, payload) {
   return adminRequest(`/v1/admin/menu/subcategories/${subcategoryId}`, {
     method: "PATCH",
