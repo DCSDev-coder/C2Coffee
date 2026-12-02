@@ -22,6 +22,7 @@ import { getKualaLumpurDateParts } from '../../lib/kuala-lumpur-time.js';
 import { deliverPushToStaff } from '../../services/push-delivery.js';
 import { cancelChipPurchase, createChipPurchase, getChipPurchase, type ChipPaymentMethod } from '../../payments/chip-client.js';
 import { resolveBaristaShiftAccess } from '../../services/barista-shift-access.js';
+import { assertPaymentMethodNotUnderMaintenance } from '../../services/payment-service-notices.js';
 import {
   consumeInventoryForOrder,
   releaseInventoryForOrder,
@@ -1603,6 +1604,7 @@ export async function registerCheckoutRoutes(
       }
 
       if (directPaymentRequired) {
+        await assertPaymentMethodNotUnderMaintenance(connection, request.auth.userId, payload.payment_method!);
         const [profiles] = await connection.query<Array<RowDataPacket & {
           display_name: string | null;
           email: string | null;

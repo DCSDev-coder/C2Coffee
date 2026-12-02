@@ -13,12 +13,14 @@ const EMPTY_FORM = {
   message: "",
   startsAt: "",
   endsAt: "",
-  paymentMethods: ["fpx", "duitnow_qr"],
+  paymentMethods: [],
 };
 
 const PAYMENT_METHODS = [
-  { value: "fpx", label: "Online Banking (FPX)" },
+  { value: "fpx", label: "FPX Online Banking" },
   { value: "duitnow_qr", label: "DuitNow QR" },
+  { value: "ewallet", label: "E-wallets" },
+  { value: "card", label: "Malaysian card" },
 ];
 
 function formatDateTime(value) {
@@ -132,7 +134,7 @@ export default function PaymentServiceNotices() {
           <div>
             <h2 className="text-base font-bold text-gray-900">Payment service notices</h2>
             <p className="mt-1 max-w-3xl text-sm text-gray-600">
-              Publish scheduled FPX or DuitNow QR downtime. Customers receive an operational push, a popup, and a pinned inbox notice until the end time.
+              Publish scheduled payment method downtime. Customers receive an operational push, a popup, and a pinned inbox notice; during the window, affected payment buttons turn grey and display &ldquo;Under Maintenance&rdquo;.
             </p>
           </div>
         </div>

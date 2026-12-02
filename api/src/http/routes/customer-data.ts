@@ -1493,7 +1493,12 @@ export async function registerCustomerDataRoutes(
           title: publicNotificationText(row.title, 'Payment service maintenance', 160),
           message: publicNotificationText(row.message, 'A payment service will be temporarily unavailable.', 600),
           payment_methods: Array.isArray(methods)
-            ? methods.filter((method) => method === 'fpx' || method === 'duitnow_qr')
+            ? methods.filter((method) =>
+                method === 'fpx' ||
+                method === 'duitnow_qr' ||
+                method === 'ewallet' ||
+                method === 'card'
+              )
             : [],
           starts_at: row.starts_at.toISOString(),
           ends_at: row.ends_at.toISOString(),

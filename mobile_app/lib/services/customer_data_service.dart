@@ -122,10 +122,12 @@ class TokenTopUpPackage {
 class OnlineTopUpPaymentMethods {
   final Set<String> methods;
   final Map<String, String> descriptions;
+  final Set<String> maintenanceMethods;
 
   const OnlineTopUpPaymentMethods({
     required this.methods,
     this.descriptions = const {},
+    this.maintenanceMethods = const {},
   });
 
   factory OnlineTopUpPaymentMethods.fromApi(Map<String, dynamic> json) {
@@ -147,6 +149,11 @@ class OnlineTopUpPaymentMethods {
           .where((method) => method.isNotEmpty)
           .toSet(),
       descriptions: descriptions,
+      maintenanceMethods: (json['maintenance_methods'] as List? ?? const [])
+          .whereType<String>()
+          .map((method) => method.trim())
+          .where((method) => method.isNotEmpty)
+          .toSet(),
     );
   }
 }

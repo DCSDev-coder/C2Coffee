@@ -77,9 +77,13 @@ class PaymentServiceNotice {
   String get paymentMethodLabel => paymentMethods.map((method) {
         switch (method) {
           case 'fpx':
-            return 'Online Banking (FPX)';
+            return 'FPX Online Banking';
           case 'duitnow_qr':
             return 'DuitNow QR';
+          case 'ewallet':
+            return 'E-wallets';
+          case 'card':
+            return 'Malaysian card';
           default:
             return method;
         }

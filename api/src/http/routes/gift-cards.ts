@@ -16,6 +16,10 @@ import { currentEmployeeAllowancePeriod, ensureEmployeeAllowance } from '../../s
 import { creditGiftCardToWallet } from '../../services/gift-cards.js';
 import { deliverPushToUser } from '../../services/push-delivery.js';
 import { asChipPaymentMethods, loadTenantPaymentMethodSettings } from '../../services/payment-method-settings.js';
+import {
+  assertPaymentMethodNotUnderMaintenance,
+  loadActiveMaintenancePaymentMethodsForUser,
+} from '../../services/payment-service-notices.js';
 
 const money = z.coerce.number().int().min(5).max(5000);
 const tokenAmount = z.coerce.number().int().min(5).max(5000);
@@ -137,7 +141,8 @@ export async function registerGiftCardRoutes(app: FastifyInstance): Promise<void
     try {
       const configured = asChipPaymentMethods(await loadTenantPaymentMethodSettings(connection, await tenantForUser(connection, request.auth.userId)));
       const methods = await getActiveChipMethods(100, configured);
-      return { methods: [...methods.keys()] };
+      const maintenanceMethods = await loadActiveMaintenancePaymentMethodsForUser(connection, request.auth.userId);
+      return { methods: [...methods.keys()], maintenance_methods: [...maintenanceMethods] };
     } finally {
       connection.release();
     }
@@ -162,6 +167,9 @@ export async function registerGiftCardRoutes(app: FastifyInstance): Promise<void
     let deliveredRecipientUserId: number | null = null;
 
     try {
+      if (payload.currency !== 'token' && payload.payment_method) {
+        await assertPaymentMethodNotUnderMaintenance(connection, request.auth.userId, payload.payment_method);
+      }
       await connection.beginTransaction();
       tenantId = await tenantForUser(connection, request.auth.userId);
       code = buildCode();

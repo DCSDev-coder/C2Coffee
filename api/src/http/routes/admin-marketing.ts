@@ -28,7 +28,7 @@ const marketingUploadSchema = z.object({
   poster_kind: z.enum(["standard", "partner"]).optional().default("standard"),
 });
 
-const paymentMethodSchema = z.enum(["fpx", "duitnow_qr"]);
+const paymentMethodSchema = z.enum(["fpx", "duitnow_qr", "ewallet", "card"]);
 const customerMessageSchema = z.object({
   title: z.string().trim().min(1).max(120),
   body: z.string().trim().min(1).max(420),
@@ -38,7 +38,7 @@ const paymentServiceNoticeCreateSchema = z
   .object({
     title: z.string().trim().min(1).max(160).default("Payment service maintenance"),
     message: z.string().trim().min(1).max(600),
-    payment_methods: z.array(paymentMethodSchema).min(1).max(2),
+    payment_methods: z.array(paymentMethodSchema).min(1).max(4),
     starts_at: z.string().datetime({ offset: true }),
     ends_at: z.string().datetime({ offset: true }),
   })

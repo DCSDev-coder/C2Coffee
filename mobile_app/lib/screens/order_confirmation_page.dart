@@ -58,6 +58,7 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
   String _paymentMode = 'token';
   String _directPaymentMethod = 'fpx';
   Set<String> _directPaymentMethods = <String>{};
+  Set<String> _directPaymentMaintenanceMethods = <String>{};
   Map<String, String> _directPaymentDescriptions = const {};
   EmployeeSubsidy? _subsidy;
   bool _isSubsidyLoading = true;
@@ -380,6 +381,18 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
       setState(() {
         _directPaymentMethods = methods.methods;
         _directPaymentDescriptions = methods.descriptions;
+        _directPaymentMaintenanceMethods = methods.maintenanceMethods;
+        if (_paymentMode == 'direct' &&
+            _directPaymentMaintenanceMethods.contains(_directPaymentMethod)) {
+          final fallback = _directPaymentMethods
+              .where((m) => !_directPaymentMaintenanceMethods.contains(m))
+              .firstOrNull;
+          if (fallback != null) {
+            _directPaymentMethod = fallback;
+          } else {
+            _paymentMode = 'token';
+          }
+        }
       });
     } catch (_) {
       // Direct payment remains unavailable when the provider method list
@@ -1234,6 +1247,7 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage> {
           tokenBalance: breakdown.availableForOrder,
           directPaymentMethods: _directPaymentMethods,
           directPaymentDescriptions: _directPaymentDescriptions,
+          directPaymentMaintenanceMethods: _directPaymentMaintenanceMethods,
           initialMode: _paymentMode,
           initialMethod: _directPaymentMethod,
           onTopUp: () {
@@ -2525,6 +2539,7 @@ class _PaymentMethodPickerPage extends StatefulWidget {
     required this.tokenBalance,
     required this.directPaymentMethods,
     this.directPaymentDescriptions = const {},
+    this.directPaymentMaintenanceMethods = const {},
     required this.initialMode,
     required this.initialMethod,
     required this.onTopUp,
@@ -2534,6 +2549,7 @@ class _PaymentMethodPickerPage extends StatefulWidget {
   final int tokenBalance;
   final Set<String> directPaymentMethods;
   final Map<String, String> directPaymentDescriptions;
+  final Set<String> directPaymentMaintenanceMethods;
   final String initialMode;
   final String initialMethod;
   final VoidCallback onTopUp;
@@ -2558,6 +2574,7 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
       String description,
       IconData icon,
       bool enabled,
+      bool underMaintenance,
     })>[
       (
         key: 'token',
@@ -2565,6 +2582,7 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
         description: 'Use tokens already in your C2 wallet.',
         icon: Icons.account_balance_wallet_outlined,
         enabled: true,
+        underMaintenance: false,
       ),
       (
         key: 'fpx',
@@ -2572,7 +2590,10 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
         description: widget.directPaymentDescriptions['fpx'] ??
             'Pay from a participating Malaysian bank.',
         icon: Icons.account_balance_outlined,
-        enabled: widget.directPaymentMethods.contains('fpx'),
+        enabled: widget.directPaymentMethods.contains('fpx') &&
+            !widget.directPaymentMaintenanceMethods.contains('fpx'),
+        underMaintenance:
+            widget.directPaymentMaintenanceMethods.contains('fpx'),
       ),
       (
         key: 'duitnow_qr',
@@ -2580,7 +2601,10 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
         description: widget.directPaymentDescriptions['duitnow_qr'] ??
             'Scan with a supported banking or wallet app.',
         icon: Icons.qr_code_2_rounded,
-        enabled: widget.directPaymentMethods.contains('duitnow_qr'),
+        enabled: widget.directPaymentMethods.contains('duitnow_qr') &&
+            !widget.directPaymentMaintenanceMethods.contains('duitnow_qr'),
+        underMaintenance:
+            widget.directPaymentMaintenanceMethods.contains('duitnow_qr'),
       ),
       (
         key: 'ewallet',
@@ -2588,7 +2612,10 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
         description: widget.directPaymentDescriptions['ewallet'] ??
             'Use ShopeePay or another supported wallet.',
         icon: Icons.account_balance_wallet_outlined,
-        enabled: widget.directPaymentMethods.contains('ewallet'),
+        enabled: widget.directPaymentMethods.contains('ewallet') &&
+            !widget.directPaymentMaintenanceMethods.contains('ewallet'),
+        underMaintenance:
+            widget.directPaymentMaintenanceMethods.contains('ewallet'),
       ),
       (
         key: 'card',
@@ -2596,7 +2623,10 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
         description: widget.directPaymentDescriptions['card'] ??
             'Debit or credit card issued in Malaysia.',
         icon: Icons.credit_card_outlined,
-        enabled: widget.directPaymentMethods.contains('card'),
+        enabled: widget.directPaymentMethods.contains('card') &&
+            !widget.directPaymentMaintenanceMethods.contains('card'),
+        underMaintenance:
+            widget.directPaymentMaintenanceMethods.contains('card'),
       ),
     ];
 
@@ -2676,15 +2706,21 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
                                     const BoxConstraints(minHeight: 108),
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: selected
-                                      ? orangeColor.withValues(alpha: 0.1)
-                                      : Colors.white,
+                                  color: !option.enabled
+                                      ? Colors.grey.shade100
+                                      : selected
+                                          ? orangeColor.withValues(alpha: 0.1)
+                                          : Colors.white,
                                   borderRadius: BorderRadius.circular(18),
                                   border: Border.all(
-                                    color: selected
-                                        ? orangeColor
-                                        : AppColors.border,
-                                    width: selected ? 1.8 : 1.1,
+                                    color: !option.enabled
+                                        ? Colors.grey.shade300
+                                        : selected
+                                            ? orangeColor
+                                            : AppColors.border,
+                                    width: selected && option.enabled
+                                        ? 1.8
+                                        : 1.1,
                                   ),
                                 ),
                                 child: Column(
@@ -2696,11 +2732,11 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
                                           option.icon,
                                           color: option.enabled
                                               ? orangeColor
-                                              : Colors.grey,
+                                              : Colors.grey.shade500,
                                           size: 26,
                                         ),
                                         const Spacer(),
-                                        if (selected)
+                                        if (selected && option.enabled)
                                           Icon(
                                             Icons.check_circle_rounded,
                                             color: orangeColor,
@@ -2713,10 +2749,13 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
                                       option.label,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontFamily: 'Afacad',
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
+                                        color: option.enabled
+                                            ? Colors.black87
+                                            : Colors.grey.shade600,
                                       ),
                                     ),
                                     const SizedBox(height: 3),
@@ -2728,21 +2767,39 @@ class _PaymentMethodPickerPageState extends State<_PaymentMethodPickerPage> {
                                         fontFamily: 'Afacad',
                                         fontSize: 12,
                                         height: 1.2,
-                                        color: selected
-                                            ? orangeColor.withValues(
-                                                alpha: 0.78)
-                                            : Colors.black54,
+                                        color: !option.enabled
+                                            ? Colors.grey.shade500
+                                            : selected
+                                                ? orangeColor.withValues(
+                                                    alpha: 0.78)
+                                                : Colors.black54,
                                       ),
                                     ),
-                                    if (!option.enabled)
-                                      const Text(
-                                        'Unavailable',
-                                        style: TextStyle(
-                                          fontFamily: 'Afacad',
-                                          fontSize: 12,
-                                          color: Colors.grey,
+                                    if (!option.enabled) ...[
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade200,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          option.underMaintenance
+                                              ? 'Under Maintenance'
+                                              : 'Unavailable',
+                                          style: TextStyle(
+                                            fontFamily: 'Afacad',
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.grey.shade700,
+                                          ),
                                         ),
                                       ),
+                                    ],
                                   ],
                                 ),
                               ),

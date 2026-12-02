@@ -50,6 +50,7 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
   List<TokenTopUpPackage> _packages = const [];
   TopUpPaymentMethod? _paymentMethod;
   Set<TopUpPaymentMethod> _availablePaymentMethods = const {};
+  Set<TopUpPaymentMethod> _maintenancePaymentMethods = const {};
   Map<String, String> _paymentMethodDescriptions = const {};
   bool _isPaymentMethodsLoading = true;
   String? _paymentMethodsError;
@@ -518,14 +519,20 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
           .map(_paymentMethodFromApiValue)
           .whereType<TopUpPaymentMethod>()
           .toSet();
+      final maintenance = result.maintenanceMethods
+          .map(_paymentMethodFromApiValue)
+          .whereType<TopUpPaymentMethod>()
+          .toSet();
+      final selectable = methods.difference(maintenance);
 
       if (!mounted) return;
       setState(() {
         _availablePaymentMethods = methods;
+        _maintenancePaymentMethods = maintenance;
         _paymentMethodDescriptions = result.descriptions;
-        _paymentMethod = methods.contains(_paymentMethod)
+        _paymentMethod = selectable.contains(_paymentMethod)
             ? _paymentMethod
-            : _preferredPaymentMethod(methods);
+            : _preferredPaymentMethod(selectable);
         _paymentMethodsError = methods.isEmpty
             ? 'No online payment methods are enabled right now. Please retry or contact C2 Coffee.'
             : null;
@@ -1809,8 +1816,10 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
   }
 
   Widget _buildPaymentMethodCard(TopUpPaymentMethod method) {
-    final selected = _paymentMethod == method;
-    final available = _availablePaymentMethods.contains(method);
+    final underMaintenance = _maintenancePaymentMethods.contains(method);
+    final available =
+        _availablePaymentMethods.contains(method) && !underMaintenance;
+    final selected = _paymentMethod == method && available;
     final presentation = switch (method) {
       TopUpPaymentMethod.fpx => (
           label: 'FPX Banking',
@@ -1909,13 +1918,18 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
                   Text(
                     available
                         ? (selected ? 'Selected' : 'Tap to select')
-                        : 'Unavailable',
+                        : underMaintenance
+                            ? 'Under Maintenance'
+                            : 'Unavailable',
                     style: TextStyle(
                       fontFamily: 'Afacad',
                       fontSize: 12,
+                      fontWeight: underMaintenance
+                          ? FontWeight.w700
+                          : FontWeight.normal,
                       color: selected
                           ? Colors.white.withValues(alpha: 0.78)
-                          : Colors.grey.shade500,
+                          : Colors.grey.shade600,
                     ),
                   ),
                 ],

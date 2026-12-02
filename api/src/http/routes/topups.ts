@@ -23,6 +23,10 @@ import { settleChipMobilePurchase } from '../../services/chip-counter-settlement
 import { settleChipGiftCardPurchase } from '../../services/chip-gift-card-settlement.js';
 import { assertCustomerAccess } from '../../services/app-maintenance.js';
 import {
+  assertPaymentMethodNotUnderMaintenance,
+  loadActiveMaintenancePaymentMethodsForUser,
+} from '../../services/payment-service-notices.js';
+import {
   asChipPaymentMethods,
   loadUserPaymentMethodDescriptions,
   loadUserPaymentMethodSettings
@@ -201,9 +205,11 @@ export async function registerTopUpRoutes(app: FastifyInstance): Promise<void> {
       const configured = asChipPaymentMethods(await loadUserPaymentMethodSettings(connection, request.auth.userId));
       const activeMethods = await getActiveChipMethods(100, configured);
       const descriptions = await loadUserPaymentMethodDescriptions(connection, request.auth.userId);
+      const maintenanceMethods = await loadActiveMaintenancePaymentMethodsForUser(connection, request.auth.userId);
       return {
         methods: [...activeMethods.keys()],
-        method_descriptions: descriptions
+        method_descriptions: descriptions,
+        maintenance_methods: [...maintenanceMethods]
       };
     } finally {
       connection.release();
@@ -231,6 +237,7 @@ export async function registerTopUpRoutes(app: FastifyInstance): Promise<void> {
     let packageId: number | null = null;
 
     try {
+      await assertPaymentMethodNotUnderMaintenance(connection, request.auth.userId, paymentMethod);
       await connection.beginTransaction();
       if (requestedPackageId !== undefined) {
         const [packageRows] = await connection.execute<Array<TopUpPackageRow>>(

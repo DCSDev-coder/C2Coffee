@@ -486,10 +486,12 @@ class _GiftCardsPageState extends State<GiftCardsPage>
     }
 
     Set<String> availableMethods = const {};
+    Set<String> maintenanceMethods = const {};
     try {
-      availableMethods = (await CustomerDataService.instance
-              .getGiftCardPaymentMethods(accessToken: token))
-          .methods;
+      final result = await CustomerDataService.instance
+          .getGiftCardPaymentMethods(accessToken: token);
+      availableMethods = result.methods;
+      maintenanceMethods = result.maintenanceMethods;
     } catch (error, stackTrace) {
       AppDiagnostics.recordError(
         error,
@@ -508,8 +510,9 @@ class _GiftCardsPageState extends State<GiftCardsPage>
     final phoneController = TextEditingController();
     final messageController = TextEditingController();
     var payWith = 'token'; // 'token' or 'rm'
+    final selectableMethods = availableMethods.difference(maintenanceMethods);
     String? paymentMethod =
-        availableMethods.isEmpty ? null : availableMethods.first;
+        selectableMethods.isEmpty ? null : selectableMethods.first;
 
     const paymentLabels = {
       'fpx': 'FPX Online Banking',
@@ -1107,33 +1110,46 @@ class _GiftCardsPageState extends State<GiftCardsPage>
                               spacing: 8,
                               runSpacing: 8,
                               children: availableMethods.map((method) {
-                                final isSelected = paymentMethod == method;
+                                final underMaintenance =
+                                    maintenanceMethods.contains(method);
+                                final isSelected =
+                                    paymentMethod == method && !underMaintenance;
                                 return GestureDetector(
-                                  onTap: () => setSheetState(
-                                      () => paymentMethod = method),
+                                  onTap: underMaintenance
+                                      ? null
+                                      : () => setSheetState(
+                                          () => paymentMethod = method),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 12, vertical: 7),
                                     decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppColors.primary
-                                          : AppColors.surfaceLight,
+                                      color: underMaintenance
+                                          ? Colors.grey.shade200
+                                          : isSelected
+                                              ? AppColors.primary
+                                              : AppColors.surfaceLight,
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color: isSelected
-                                            ? AppColors.primary
-                                            : AppColors.border,
+                                        color: underMaintenance
+                                            ? Colors.grey.shade300
+                                            : isSelected
+                                                ? AppColors.primary
+                                                : AppColors.border,
                                       ),
                                     ),
                                     child: Text(
-                                      paymentLabels[method] ?? method,
+                                      underMaintenance
+                                          ? '${paymentLabels[method] ?? method} · Under Maintenance'
+                                          : (paymentLabels[method] ?? method),
                                       style: TextStyle(
                                         fontFamily: 'Afacad',
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : AppColors.brandText,
+                                        color: underMaintenance
+                                            ? Colors.grey.shade600
+                                            : isSelected
+                                                ? Colors.white
+                                                : AppColors.brandText,
                                       ),
                                     ),
                                   ),

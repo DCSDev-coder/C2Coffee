@@ -245,16 +245,45 @@ class _OrderStatusDetailPageState extends State<OrderStatusDetailPage>
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final method in methods)
-                ListTile(
-                  title: Text(_paymentMethodLabel(method),
-                      style: const TextStyle(fontFamily: 'Afacad')),
-                  subtitle: descriptions[method] == null
-                      ? null
-                      : Text(descriptions[method]!),
-                  leading: Icon(Icons.payment, color: AppColors.deepTeal),
-                  onTap: () => Navigator.of(dialogContext).pop(method),
+              for (final method in methods) ...[
+                Builder(
+                  builder: (_) {
+                    final underMaintenance =
+                        available.maintenanceMethods.contains(method);
+                    return ListTile(
+                      enabled: !underMaintenance,
+                      title: Text(
+                        _paymentMethodLabel(method),
+                        style: TextStyle(
+                          fontFamily: 'Afacad',
+                          color: underMaintenance ? Colors.grey : null,
+                        ),
+                      ),
+                      subtitle: Text(
+                        underMaintenance
+                            ? 'Under Maintenance'
+                            : (descriptions[method] ?? ''),
+                        style: TextStyle(
+                          fontFamily: 'Afacad',
+                          fontWeight: underMaintenance
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                          color: underMaintenance ? Colors.grey.shade600 : null,
+                        ),
+                      ),
+                      leading: Icon(
+                        Icons.payment,
+                        color: underMaintenance
+                            ? Colors.grey
+                            : AppColors.deepTeal,
+                      ),
+                      onTap: underMaintenance
+                          ? null
+                          : () => Navigator.of(dialogContext).pop(method),
+                    );
+                  },
                 ),
+              ],
             ],
           ),
         ),
