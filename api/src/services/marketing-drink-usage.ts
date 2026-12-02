@@ -3,6 +3,28 @@ import { ApiError } from '../http/errors.js';
 
 export type MarketingDrinkSelection = { menuItemId: number; quantity: number };
 
+// Record the usage even when recipes or available stock cannot support an
+// inventory deduction. A savepoint prevents partial ingredient deductions.
+export async function tryConsumeMarketingDrinkInventory(
+  connection: PoolConnection,
+  input: Parameters<typeof consumeMarketingDrinkInventory>[1]
+): Promise<{ status: 'consumed' | 'skipped'; reason?: string }> {
+  await connection.query('SAVEPOINT marketing_inventory');
+  try {
+    await consumeMarketingDrinkInventory(connection, input);
+    await connection.query('RELEASE SAVEPOINT marketing_inventory');
+    return { status: 'consumed' };
+  } catch (error) {
+    if (!(error instanceof ApiError) ||
+        !['marketing_recipe_required', 'marketing_stock_unavailable'].includes(error.code)) {
+      throw error;
+    }
+    await connection.query('ROLLBACK TO SAVEPOINT marketing_inventory');
+    await connection.query('RELEASE SAVEPOINT marketing_inventory');
+    return { status: 'skipped', reason: error.code };
+  }
+}
+
 export async function consumeMarketingDrinkInventory(
   connection: PoolConnection,
   input: { tenantId: number; storeId: number; usageId: number; selections: MarketingDrinkSelection[]; adminUserId: number }

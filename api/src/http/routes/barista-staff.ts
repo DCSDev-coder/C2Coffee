@@ -17,7 +17,7 @@ import { restoreGiftCardForRefund } from '../../services/gift-cards.js';
 import { isComplimentaryOrder, restoreVoucherForCancelledOrder } from '../../services/order-voucher.js';
 import { issueRefundReplacementVoucher } from '../../services/voucher-replacement.js';
 import { calculatePersonalTokenRefund, restoreEmployeeAllowanceForRefund } from '../../services/employee-token-allowance.js';
-import { consumeMarketingDrinkInventory, reverseMarketingDrinkInventory } from '../../services/marketing-drink-usage.js';
+import { tryConsumeMarketingDrinkInventory, reverseMarketingDrinkInventory } from '../../services/marketing-drink-usage.js';
 import { cancelPromotionalAddonForOrder } from '../../services/promotional-addons.js';
 
 const guideTypeSchema = z.enum(['attire', 'rules', 'drink']);
@@ -1690,7 +1690,7 @@ export async function registerBaristaStaffRoutes(app: FastifyInstance) {
           { usageId, menuItemId: item.menu_item_id, name: menu.name, quantity: item.quantity, price: menu.base_price_rm }
         );
       }
-      await consumeMarketingDrinkInventory(connection, {
+      const inventoryResult = await tryConsumeMarketingDrinkInventory(connection, {
         tenantId: request.adminAuth.tenantId, storeId, usageId,
         selections: payload.items.map((item) => ({ menuItemId: item.menu_item_id, quantity: item.quantity })),
         adminUserId: request.adminAuth.adminUserId
@@ -1701,7 +1701,7 @@ export async function registerBaristaStaffRoutes(app: FastifyInstance) {
          VALUES (:adminUserId, :roles, 'marketing_drink_recorded', 'marketing_drink_usage', :usageId,
                  :afterJson, :ipAddress, :userAgent, UTC_TIMESTAMP())`,
         { adminUserId: request.adminAuth.adminUserId, roles: JSON.stringify(request.adminAuth.roles), usageId,
-          afterJson: JSON.stringify({ usage_ref: usageRef, store_id: storeId, barista_id: payload.barista_id, purpose_code: payload.purpose_code, items: payload.items }),
+          afterJson: JSON.stringify({ usage_ref: usageRef, store_id: storeId, barista_id: payload.barista_id, purpose_code: payload.purpose_code, items: payload.items, inventory: inventoryResult }),
           ipAddress: request.ip, userAgent: request.headers['user-agent'] ?? null }
       );
       await connection.commit();
