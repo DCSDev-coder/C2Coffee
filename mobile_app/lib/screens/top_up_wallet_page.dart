@@ -314,7 +314,13 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
 
   Future<void> _continuePendingTopUp() async {
     final topupRef = _pendingTopUpRef;
-    if (topupRef == null || _isRefreshingPendingTopUp) return;
+    if (topupRef == null ||
+        _isRefreshingPendingTopUp ||
+        _isStartingTopUp ||
+        _isPreparingNewPayment) {
+      return;
+    }
+    setState(() => _isStartingTopUp = true);
     try {
       final token = await SecureSessionService.instance.getValidAccessToken();
       if (token == null || token.isEmpty) {
@@ -341,12 +347,19 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
         AppNotification.showError(
             context, 'Unable to reopen the payment page right now.');
       }
+    } finally {
+      if (mounted) setState(() => _isStartingTopUp = false);
     }
   }
 
   Future<void> _startNewPayment() async {
     final topupRef = _pendingTopUpRef;
-    if (topupRef == null || _isPreparingNewPayment) return;
+    if (topupRef == null ||
+        _isPreparingNewPayment ||
+        _isStartingTopUp ||
+        _isRefreshingPendingTopUp) {
+      return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -641,6 +654,11 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
   }
 
   Future<void> _startTopUp() async {
+    if (_isStartingTopUp ||
+        _isPreparingNewPayment ||
+        _pendingTopUpRef != null) {
+      return;
+    }
     final amount = _enteredTopUpAmount;
     if (amount == null) {
       AppNotification.showError(
@@ -1687,7 +1705,7 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _isPreparingNewPayment
+              onPressed: _isPreparingNewPayment || _isStartingTopUp
                   ? null
                   : _pendingTopUpRef != null
                       ? _continuePendingTopUp
@@ -1727,7 +1745,9 @@ class _TopUpWalletPageState extends State<TopUpWalletPage>
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: _isPreparingNewPayment ? null : _startNewPayment,
+                onPressed: _isPreparingNewPayment || _isStartingTopUp
+                    ? null
+                    : _startNewPayment,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.deepTeal,
                   side: BorderSide(color: AppColors.deepTeal),

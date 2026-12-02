@@ -21,6 +21,7 @@ import {
   ArrowUp,
   ArrowDown,
   ArrowUpDown,
+  GripVertical,
 } from 'lucide-react';
 import Pagination from './Pagination';
 import { useResponsivePageSize } from '../utils/useResponsivePageSize';
@@ -345,6 +346,7 @@ const Menu = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('Active');
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [draggedCategoryId, setDraggedCategoryId] = useState(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState(() => {
     if (typeof window === 'undefined') {
@@ -949,14 +951,17 @@ const Menu = () => {
     }
   };
 
-  const moveCategory = async (categoryId, direction) => {
-    const index = menuCategories.findIndex((category) => category.id === categoryId);
-    const targetIndex = index + direction;
-    if (index < 0 || targetIndex < 0 || targetIndex >= menuCategories.length || isSubmitting) return;
+  const reorderCategories = async (targetId) => {
+    if (draggedCategoryId == null || draggedCategoryId === targetId || isSubmitting) return;
+    const currentIndex = menuCategories.findIndex((category) => category.id === draggedCategoryId);
+    const targetIndex = menuCategories.findIndex((category) => category.id === targetId);
+    if (currentIndex < 0 || targetIndex < 0) return;
 
     const nextCategories = [...menuCategories];
-    [nextCategories[index], nextCategories[targetIndex]] = [nextCategories[targetIndex], nextCategories[index]];
+    const [movedCategory] = nextCategories.splice(currentIndex, 1);
+    nextCategories.splice(targetIndex, 0, movedCategory);
     setMenuCategories(nextCategories);
+    setDraggedCategoryId(null);
     setIsSubmitting(true);
     setErrorMessage('');
     try {
@@ -1307,6 +1312,12 @@ const Menu = () => {
               className="flex items-center px-4 py-2.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 shadow-2xs transition-all whitespace-nowrap cursor-pointer"
             >
               Top Picks
+            </button>
+            <button
+              onClick={() => openCategoryModal()}
+              className="flex items-center px-4 py-2.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 shadow-2xs transition-all whitespace-nowrap cursor-pointer"
+            >
+              Manage Categories
             </button>
             <button
               onClick={openCreateModal}
@@ -2498,8 +2509,20 @@ const Menu = () => {
                     <div
                       key={category.id}
                       className="w-full text-left rounded-xl border border-gray-200 px-4 py-3 hover:bg-gray-50"
+                      draggable
+                      onDragStart={() => setDraggedCategoryId(category.id)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={() => void reorderCategories(category.id)}
+                      onDragEnd={() => setDraggedCategoryId(null)}
                     >
                       <div className="flex items-center justify-between gap-3">
+                        <span
+                          className="cursor-grab text-gray-400 hover:text-gray-600 transition-colors"
+                          title="Drag to reorder"
+                          aria-label={`Drag ${category.name} to reorder`}
+                        >
+                          <GripVertical size={18} />
+                        </span>
                         <button type="button" onClick={() => editCategory(category)} className="min-w-0 flex-1 text-left">
                           <p className="font-semibold text-gray-900">{category.name}</p>
                           <p className="text-[11px] text-gray-500">
@@ -2510,12 +2533,6 @@ const Menu = () => {
                           <span className={`px-2 py-1 rounded text-[10px] font-bold ${category.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
                             {category.is_active ? 'Active' : 'Hidden'}
                           </span>
-                          <button type="button" onClick={() => void moveCategory(category.id, -1)} disabled={isSubmitting || menuCategories.indexOf(category) === 0} className="rounded-lg p-1.5 text-gray-500 hover:bg-white hover:text-[#1F3A34] disabled:opacity-30" aria-label={`Move ${category.name} up`} title="Move up">
-                            <ArrowUp size={15} />
-                          </button>
-                          <button type="button" onClick={() => void moveCategory(category.id, 1)} disabled={isSubmitting || menuCategories.indexOf(category) === menuCategories.length - 1} className="rounded-lg p-1.5 text-gray-500 hover:bg-white hover:text-[#1F3A34] disabled:opacity-30" aria-label={`Move ${category.name} down`} title="Move down">
-                            <ArrowDown size={15} />
-                          </button>
                         </div>
                       </div>
                     </div>
@@ -2561,23 +2578,8 @@ const Menu = () => {
                   </p>
                 </div>
 
-                <div>
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <label className="text-xs font-bold text-gray-700">Sidebar Order</label>
-                    <InfoTooltip
-                      content="Lower numbers appear first in the customer menu category sidebar. Recommended gap spacing: 10, 20, 30."
-                      title="Ordering"
-                    />
-                  </div>
-                  <input
-                    type="number"
-                    min="0"
-                    step="10"
-                    value={categoryForm.sort_order}
-                    onChange={(event) => setCategoryForm({ ...categoryForm, sort_order: event.target.value })}
-                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2 text-sm outline-none focus:border-[#2E5E58] bg-white shadow-2xs"
-                    required
-                  />
+                <div className="rounded-xl border border-dashed border-[#B7D6CC] bg-[#F8FCFA] px-3.5 py-3 text-xs text-[#1F3A34]">
+                  Arrange categories by dragging them in the list. The top category appears first in the customer menu.
                 </div>
 
                 <div className="flex items-center gap-2 pt-2">

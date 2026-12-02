@@ -144,7 +144,8 @@ class _PosterPopupState extends State<PosterPopup>
                                         });
                                         _pendingPreferenceSave =
                                             _pendingPreferenceSave.then((_) =>
-                                                _saveDontShowAgainState(newVal));
+                                                _saveDontShowAgainState(
+                                                    newVal));
                                       },
                                       child: AnimatedContainer(
                                         duration:
@@ -195,7 +196,7 @@ class _PosterPopupState extends State<PosterPopup>
                                             ),
                                             const SizedBox(width: 8),
                                             const Text(
-                                              'Hide for 30 days',
+                                              'Hide',
                                               style: TextStyle(
                                                 fontFamily: 'Afacad',
                                                 fontSize: 14,
@@ -308,7 +309,8 @@ class _PosterPopupState extends State<PosterPopup>
 
   Future<void> _closePopup({VoidCallback? afterClose}) async {
     try {
-      await Future.wait([_animationController.reverse(), _pendingPreferenceSave]);
+      await Future.wait(
+          [_animationController.reverse(), _pendingPreferenceSave]);
     } catch (_) {
       // Storage errors must not trap the customer in the popup.
     }
@@ -340,7 +342,8 @@ Future<void> showPosterPopup(BuildContext context,
   }
 
   if (banner.bannerType == 'voucher' &&
-      await MarketingPosterService.wasVoucherApplied(banner.targetValue ?? '')) {
+      await MarketingPosterService.wasVoucherApplied(
+          banner.targetValue ?? '')) {
     onClose?.call();
     return;
   }

@@ -76,7 +76,7 @@ void main() {
     expect(find.text('Payment service maintenance'), findsNothing);
     expect(find.text('Poster unavailable'), findsOneWidget);
 
-    await tester.tap(find.text('Hide for 30 days'));
+    await tester.tap(find.text('Hide'));
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
