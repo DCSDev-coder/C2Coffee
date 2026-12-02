@@ -86,11 +86,10 @@ class _MarketingDrinkPageState extends State<MarketingDrinkPage> {
     );
     if (_baristaId == null ||
         selected.isEmpty ||
-        _reason.text.trim().length < 3 ||
         _pin.text.length != 6) {
       TopNotice.error(
         context,
-        'Select a clocked-in barista and drink, then enter the reason and 6-digit PIN.',
+        'Select a clocked-in barista and drink, then enter the 6-digit PIN.',
       );
       return;
     }
@@ -263,7 +262,7 @@ class _MarketingDrinkPageState extends State<MarketingDrinkPage> {
                         controller: _reason,
                         maxLength: 500,
                         decoration: const InputDecoration(
-                          labelText: 'Reason / approval reference',
+                          labelText: 'Reason / approval reference (optional)',
                           border: OutlineInputBorder(),
                         ),
                       ),

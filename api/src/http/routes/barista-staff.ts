@@ -67,7 +67,7 @@ const marketingDrinkUsageSchema = attendanceActionSchema.extend({
   idempotency_key: z.string().trim().min(16).max(100),
   purpose_code: marketingDrinkPurposeSchema,
   campaign_name: z.string().trim().max(160).nullable().optional(),
-  reason_note: z.string().trim().min(3).max(500),
+  reason_note: z.string().trim().max(500).optional().default(''),
   items: z.array(z.object({
     menu_item_id: z.coerce.number().int().positive(),
     quantity: z.coerce.number().int().min(1).max(20)
