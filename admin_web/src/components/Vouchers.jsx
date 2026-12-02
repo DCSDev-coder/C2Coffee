@@ -999,7 +999,7 @@ const VoucherDetailPanel = ({
   );
 };
 
-const Vouchers = ({ onNavigate }) => {
+const Vouchers = ({ onNavigate, embedded = false }) => {
   const itemsPerPage = useResponsivePageSize(5, 10);
   const [voucherSortKey, setVoucherSortKey] = useState("name");
   const [voucherSortDirection, setVoucherSortDirection] = useState("asc");
@@ -1553,14 +1553,16 @@ const Vouchers = ({ onNavigate }) => {
   };
 
   return (
-    <div className="px-4 sm:px-6 md:px-8 pb-8 pt-2 h-full flex flex-col space-y-6">
+    <div className={embedded ? "h-full flex flex-col space-y-6" : "px-4 sm:px-6 md:px-8 pb-8 pt-2 h-full flex flex-col space-y-6"}>
       {/* 1. Header */}
-      <div className="shrink-0">
-        <h1 className="text-2xl font-bold text-gray-900">Vouchers</h1>
-        <p className="text-gray-500 text-sm mt-0.5">
-          Create public or manually issued vouchers. Tier and birthday-tier rewards are managed separately.
-        </p>
-      </div>
+      {!embedded && (
+        <div className="shrink-0">
+          <h1 className="text-2xl font-bold text-gray-900">Vouchers</h1>
+          <p className="text-gray-500 text-sm mt-0.5">
+            Create public or manually issued vouchers. Tier and birthday-tier rewards are managed separately.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[#D7E4E0] bg-[#F4F8F7] p-4 text-xs text-gray-700 md:flex-row md:items-center md:justify-between">
         <div>
