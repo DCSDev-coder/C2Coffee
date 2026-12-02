@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 import {
   AlertCircle,
   ArrowDown,
@@ -42,6 +44,18 @@ import {
 
 function localYearMonth(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function parseLocalDateTimeValue(value) {
+  if (!value || typeof value !== "string") return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatLocalDateTimeValue(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function monthDateRange(yearMonth) {
@@ -104,30 +118,117 @@ function customerMessageScheduleLabel(schedule) {
   return `Every month on day ${schedule.monthlyDay} at ${schedule.time}`;
 }
 
+const RECENT_EMOJIS_STORAGE_KEY = "c2_admin_recent_emojis";
 const MARKETING_EMOJI_GROUPS = [
-  { label: "Food & drinks", emojis: [
-    "☕", "🍵", "🧋", "🥤", "🍹", "🍸", "🍺", "🍷", "🥛", "🍰", "🧁", "🍩", "🍪", "🥐", "🥯", "🍞", "🥪", "🍔", "🍕", "🍟", "🌮", "🍜", "🍱", "🍎", "🍓", "🍋", "🍫", "🍬", "🍭", "🍨",
-  ] },
-  { label: "Promotions", emojis: [
-    "🎁", "🎟️", "🏷️", "💸", "💰", "🛍️", "🛒", "📣", "📢", "📬", "📩", "📱", "💳", "🪙", "🎫", "🔖", "🎯", "⭐", "🌟", "💎", "👑", "🚀", "🏆", "🥇", "✅", "☑️", "📌", "📍", "🔔", "⏰",
-  ] },
-  { label: "Celebrations", emojis: [
-    "🎉", "🎊", "🥳", "🎈", "🎂", "🍾", "🥂", "🎆", "🎇", "✨", "💫", "🌈", "🪅", "🎁", "🎀", "🧸", "🤩", "🙌", "👏", "👏🏻", "👏🏽", "👏🏿", "💃", "🕺", "🫶", "❤️", "💕", "💖", "💝", "💐",
-  ] },
-  { label: "Reactions", emojis: [
-    "😊", "😄", "😁", "😆", "😂", "🤣", "🙂", "🙃", "😉", "😍", "🥰", "😘", "😎", "🤗", "🤔", "😮", "😱", "😋", "🤤", "😴", "👍", "👎", "👌", "🤝", "💪", "🙏", "🙋", "🙋‍♂️", "🙋‍♀️", "👋",
-  ] },
-  { label: "Objects", emojis: [
-    "📅", "🗓️", "🕒", "⌚", "📷", "📸", "🎵", "🎶", "🎧", "🎤", "🎬", "📖", "📝", "✏️", "💡", "🔑", "🔒", "📦", "🎒", "☂️", "☀️", "🌤️", "🌙", "🔥", "❄️", "🌱", "🌿", "🌸", "🌻", "🐻",
-  ] },
-  { label: "Symbols", emojis: [
-    "✅", "❌", "⚠️", "❗", "❓", "‼️", "⁉️", "💯", "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "⚫", "⚪", "⬆️", "⬇️", "➡️", "⬅️", "↗️", "🔗", "➕", "➖", "✔️", "©️", "™️", "#️⃣", "🔟", "♻️",
-  ] },
+  {
+    label: "Smileys",
+    icon: "😀",
+    keywords: "smile happy laugh grin face cry angry love wink kiss cool",
+    emojis: [
+      "😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "🫠", "😉", "😊", "😇", "🥰", "😍",
+      "🤩", "😘", "😗", "☺️", "😚", "😙", "🥲", "😋", "😛", "😜", "🤪", "😝", "🤑", "🤗", "🤭", "🫢",
+      "🫣", "🤫", "🤔", "🫡", "🤐", "🤨", "😐", "😑", "😶", "🫥", "😏", "😒", "🙄", "😬", "😮‍💨", "🤥",
+      "😌", "😔", "😪", "🤤", "😴", "😷", "🤒", "🤕", "🤢", "🤮", "🤧", "🥵", "🥶", "🥴", "😵", "🤯",
+      "🤠", "🥳", "🥸", "😎", "🤓", "🧐", "😕", "🫤", "😟", "🙁", "☹️", "😮", "😯", "😲", "😳", "🥺",
+      "🥹", "😦", "😧", "😨", "😰", "😥", "😢", "😭", "😱", "😖", "😣", "😞", "😓", "😩", "😫", "🥱",
+      "😤", "😡", "😠", "🤬", "😈", "👿", "💀", "💩", "🤡", "👻", "👽", "🤖", "😺", "😸", "😹", "😻",
+    ],
+  },
+  {
+    label: "Gestures",
+    icon: "👋",
+    keywords: "hand wave clap thumbs up ok pray muscle peace point heart people",
+    emojis: [
+      "👋", "🤚", "🖐️", "✋", "🖖", "🫱", "🫲", "🫳", "🫴", "👌", "🤌", "🤏", "✌️", "🤞", "🫰", "🤟",
+      "🤘", "🤙", "👈", "👉", "👆", "🖕", "👇", "☝️", "🫵", "👍", "👎", "✊", "👊", "🤛", "🤜", "👏",
+      "🙌", "🫶", "👐", "🤲", "🤝", "🙏", "✍️", "💅", "🤳", "💪", "🦾", "👀", "👁️", "👅", "👄", "💋",
+      "🙋", "🙋‍♂️", "🙋‍♀️", "💁", "💁‍♀️", "🙆", "🙆‍♀️", "🤷", "🤷‍♂️", "🤷‍♀️", "🤦", "💃", "🕺", "👯", "🧑‍🍳", "👩‍💻",
+    ],
+  },
+  {
+    label: "Food & Drinks",
+    icon: "☕",
+    keywords: "coffee tea matcha latte boba cup drink cake pastry cookie croissant chocolate ice cream food",
+    emojis: [
+      "☕", "🍵", "🧋", "🥤", "🧃", "🧉", "🥛", "🍼", "🫖", "🍹", "🍸", "🍺", "🍻", "🥂", "🍷", "🥃",
+      "🧊", "🍰", "🎂", "🧁", "🥧", "🍮", "🍩", "🍪", "🥐", "🥯", "🍞", "🥖", "🥨", "🧇", "🥞", "🥪",
+      "🍔", "🍟", "🍕", "🌭", "🌮", "🌯", "🥗", "🍜", "🍝", "🍣", "🍱", "🥟", "🍙", "🍚", "🍛", "🍲",
+      "🍫", "🍬", "🍭", "🍯", "🍨", "🍧", "🍦", "🍓", "🍒", "🍑", "🥭", "🍍", "🥥", "🍋", "🍊", "🍉",
+      "🍇", "🫐", "🍌", "🍎", "🍏", "🍐", "🥝", "🥑", "🥜", "🌰", "🍽️", "🥄", "🍴", "🥡", "🍿", "🧈",
+    ],
+  },
+  {
+    label: "Promos & Party",
+    icon: "🎉",
+    keywords: "party celebration promo deal sale discount voucher gift reward star crown trophy fire",
+    emojis: [
+      "🎉", "🎊", "🥳", "🎈", "🎁", "🎀", "🪅", "🪩", "🎆", "🎇", "🧨", "✨", "🌟", "⭐", "💫", "⚡",
+      "🔥", "💥", "🎟️", "🎫", "🏷️", "💸", "💵", "💰", "🪙", "💳", "🛍️", "🛒", "📣", "📢", "🔔", "🔕",
+      "📬", "📩", "💌", "📱", "🔖", "🎯", "💎", "👑", "🚀", "🏆", "🥇", "🥈", "🥉", "🏅", "🎖️", "💐",
+      "🌹", "🌷", "🌸", "🌺", "🌻", "🌼", "🧸", "🕯️", "🎄", "🎃", "🧧", "🏮", "🪔", "🌙", "☪️", "🎆",
+    ],
+  },
+  {
+    label: "Hearts",
+    icon: "❤️",
+    keywords: "heart love pink red sparkle affection",
+    emojis: [
+      "❤️", "🧡", "💛", "💚", "💙", "🩵", "💜", "🤎", "🖤", "🩶", "🤍", "🩷", "💔", "❤️‍🔥", "❤️‍🩹", "❣️",
+      "💕", "💞", "💓", "💗", "💖", "💘", "💝", "💟", "💌", "💋", "🫶", "🥰", "😍", "😘", "💏", "💑",
+    ],
+  },
+  {
+    label: "Nature",
+    icon: "🌿",
+    keywords: "nature plant leaf flower sun moon weather rain snow bear cat dog animal",
+    emojis: [
+      "🌿", "🌱", "🪴", "🍀", "🍃", "🍂", "🍁", "🌾", "🌵", "🌴", "🌳", "🌲", "🌸", "🌺", "🌻", "🌼",
+      "🌷", "🌹", "🥀", "☀️", "🌤️", "⛅", "🌥️", "☁️", "🌦️", "🌧️", "⛈️", "🌩️", "❄️", "☃️", "🌈", "🌊",
+      "🌙", "⭐", "🌟", "✨", "🔥", "💧", "💨", "🐻", "🧸", "🐱", "🐶", "🐰", "🦊", "🐼", "🐨", "🦁",
+      "🐯", "🐮", "🐷", "🐸", "🐵", "🐥", "🦋", "🐝", "🐞", "🐢", "🐬", "🐳", "🦄", "🐾", "🌍", "🌏",
+    ],
+  },
+  {
+    label: "Travel & Objects",
+    icon: "📍",
+    keywords: "location pin store shop clock calendar music camera car bag phone lamp book",
+    emojis: [
+      "📍", "📌", "🗺️", "🧭", "🏪", "🏬", "🏠", "🏡", "🏢", "🚗", "🚕", "🚌", "🚆", "✈️", "🛵", "🚲",
+      "⏰", "⏱️", "⏲️", "🕰️", "⌚", "📅", "🗓️", "📆", "📷", "📸", "🎥", "🎬", "🎵", "🎶", "🎧", "🎤",
+      "📻", "🎸", "🎹", "📖", "📚", "📝", "✏️", "🖊️", "💡", "🔦", "🕯️", "🔑", "🔒", "🔓", "📦", "🎒",
+      "👜", "☂️", "🌂", "🕶️", "👓", "💻", "🖥️", "🖨️", "📞", "🔋", "🔌", "🧲", "🪜", "🧰", "🪞", "🛋️",
+    ],
+  },
+  {
+    label: "Symbols",
+    icon: "✅",
+    keywords: "check cross warning alert arrow number percent new free ok cool flag malaysia",
+    emojis: [
+      "✅", "☑️", "✔️", "❌", "❎", "⚠️", "🚫", "⛔", "❗", "❕", "❓", "❔", "‼️", "⁉️", "💯", "🆕",
+      "🆓", "🆙", "🆒", "🆗", "🆘", "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "🟤", "⚫", "⚪", "🔶", "🔷",
+      "⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️", "↕️", "↔️", "🔄", "🔁", "▶️", "⏸️", "⏹️", "🔀",
+      "➕", "➖", "✖️", "➗", "♾️", "💲", "🔗", "♻️", "™️", "©️", "®️", "0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣",
+      "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟", "#️⃣", "*️⃣", "🇲🇾", "🇸🇬", "🇮🇩", "🇹🇭", "🇯🇵", "🇰🇷", "🇬🇧", "🇺🇸",
+    ],
+  },
 ];
+
+function loadRecentEmojis() {
+  try {
+    const raw = window.localStorage.getItem(RECENT_EMOJIS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string").slice(0, 16) : [];
+  } catch {
+    return [];
+  }
+}
 
 function EmojiPicker({ inputRef, value, onChange, label = "Add emoji" }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState(0);
+  const [query, setQuery] = useState("");
+  const [recentEmojis, setRecentEmojis] = useState(() => loadRecentEmojis());
   const pickerRef = useRef(null);
 
   useEffect(() => {
@@ -157,7 +258,16 @@ function EmojiPicker({ inputRef, value, onChange, label = "Add emoji" }) {
     const end = typeof field?.selectionEnd === "number" ? field.selectionEnd : start;
     const nextValue = `${currentValue.slice(0, start)}${emoji}${currentValue.slice(end)}`;
     onChange(nextValue);
-    setIsOpen(false);
+
+    setRecentEmojis((prev) => {
+      const next = [emoji, ...prev.filter((item) => item !== emoji)].slice(0, 16);
+      try {
+        window.localStorage.setItem(RECENT_EMOJIS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage write failures.
+      }
+      return next;
+    });
 
     requestAnimationFrame(() => {
       field?.focus();
@@ -166,46 +276,115 @@ function EmojiPicker({ inputRef, value, onChange, label = "Add emoji" }) {
     });
   };
 
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleEmojis = normalizedQuery
+    ? MARKETING_EMOJI_GROUPS.filter(
+        (group) =>
+          group.label.toLowerCase().includes(normalizedQuery) ||
+          group.keywords.includes(normalizedQuery),
+      ).flatMap((group) => group.emojis)
+    : MARKETING_EMOJI_GROUPS[selectedGroup].emojis;
+
   return (
     <div ref={pickerRef} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => setIsOpen((current) => !current)}
+        onClick={() => {
+          setIsOpen((current) => !current);
+          setQuery("");
+        }}
         aria-label={label}
         aria-expanded={isOpen}
         title={label}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-base transition-colors hover:border-[#2E5E58] hover:bg-[#2E5E58]/5 focus:outline-none focus:ring-2 focus:ring-[#2E5E58]/25 overflow-visible"
+        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-base transition-colors hover:border-[#2E5E58] hover:bg-[#2E5E58]/5 focus:outline-none focus:ring-2 focus:ring-[#2E5E58]/25 overflow-visible"
       >
         <span className="text-base leading-none select-none -translate-y-0.5 inline-block">😊</span>
       </button>
       {isOpen && (
-        <div role="dialog" aria-label={`${label} picker`} className="absolute right-0 top-11 z-30 w-72 rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
-          <div className="mb-1 px-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">Choose an emoji</div>
-          <div className="mb-2 flex gap-1 overflow-x-auto pb-1">
-            {MARKETING_EMOJI_GROUPS.map((group, index) => (
-              <button
-                key={group.label}
-                type="button"
-                onClick={() => setSelectedGroup(index)}
-                aria-pressed={selectedGroup === index}
-                className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold ${selectedGroup === index ? "bg-[#2E5E58] text-white" : "bg-gray-100 text-gray-600 hover:bg-[#2E5E58]/10"}`}
-              >
-                {group.label}
-              </button>
-            ))}
+        <div
+          role="dialog"
+          aria-label={`${label} picker`}
+          className="absolute right-0 top-11 z-40 w-80 rounded-2xl border border-gray-200 bg-white p-2.5 shadow-2xl"
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search category (coffee, smile, heart...)"
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-800 outline-none focus:border-[#2E5E58] focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Close emoji picker"
+              className="cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            >
+              <X size={14} />
+            </button>
           </div>
-          <div className="grid max-h-48 grid-cols-10 gap-1 overflow-y-auto">
-            {MARKETING_EMOJI_GROUPS[selectedGroup].emojis.map((emoji, index) => (
-              <button
-                key={`${emoji}-${index}`}
-                type="button"
-                onClick={() => insertEmoji(emoji)}
-                aria-label={`Insert ${emoji}`}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-lg hover:bg-[#2E5E58]/10 focus:bg-[#2E5E58]/10 focus:outline-none"
-              >
-                {emoji}
-              </button>
-            ))}
+
+          {!normalizedQuery && (
+            <div className="mb-2 flex gap-1 overflow-x-auto border-b border-gray-100 pb-1.5">
+              {MARKETING_EMOJI_GROUPS.map((group, index) => (
+                <button
+                  key={group.label}
+                  type="button"
+                  onClick={() => setSelectedGroup(index)}
+                  aria-pressed={selectedGroup === index}
+                  title={group.label}
+                  className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                    selectedGroup === index
+                      ? "bg-[#2E5E58] text-white"
+                      : "bg-gray-100 text-gray-600 hover:bg-[#2E5E58]/10"
+                  }`}
+                >
+                  <span>{group.icon}</span>
+                  <span>{group.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!normalizedQuery && recentEmojis.length > 0 && selectedGroup === 0 && (
+            <div className="mb-2 border-b border-gray-100 pb-2">
+              <div className="mb-1 px-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                Recently used
+              </div>
+              <div className="grid grid-cols-8 gap-1">
+                {recentEmojis.map((emoji, index) => (
+                  <button
+                    key={`recent-${emoji}-${index}`}
+                    type="button"
+                    onClick={() => insertEmoji(emoji)}
+                    aria-label={`Insert ${emoji}`}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-xl hover:bg-[#2E5E58]/10 focus:bg-[#2E5E58]/10 focus:outline-none"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid max-h-56 grid-cols-8 gap-1 overflow-y-auto pr-0.5">
+            {visibleEmojis.length > 0 ? (
+              visibleEmojis.map((emoji, index) => (
+                <button
+                  key={`${emoji}-${index}`}
+                  type="button"
+                  onClick={() => insertEmoji(emoji)}
+                  aria-label={`Insert ${emoji}`}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-xl hover:bg-[#2E5E58]/10 focus:bg-[#2E5E58]/10 focus:outline-none"
+                >
+                  {emoji}
+                </button>
+              ))
+            ) : (
+              <p className="col-span-8 py-4 text-center text-xs text-gray-400">
+                No matching emoji category.
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -367,8 +546,204 @@ function routeLabel(banner) {
   return destinationLabelMap[banner.destinationType] || "Menu";
 }
 
+const PLACEMENT_FILTER_OPTIONS = [
+  { value: "home", label: "Home" },
+  { value: "profile", label: "Profile" },
+  { value: "both", label: "Both" },
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: "Active", label: "Active" },
+  { value: "Live", label: "Live" },
+  { value: "Scheduled", label: "Scheduled" },
+  { value: "Ended", label: "Ended" },
+  { value: "Inactive", label: "Inactive" },
+];
+
+function MultiSelectFilterDropdown({
+  allLabel,
+  pluralLabel,
+  options,
+  selectedValues,
+  onChange,
+}) {
+  const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
+  const containerRef = useRef(null);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+
+  const updatePosition = useCallback(() => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const menuWidth = 224;
+    const margin = 12;
+    const left = Math.min(
+      Math.max(margin, rect.left),
+      Math.max(margin, window.innerWidth - menuWidth - margin),
+    );
+    setMenuPos({ top: rect.bottom + 6, left });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    updatePosition();
+    const handlePointerDown = (event) => {
+      if (
+        !containerRef.current?.contains(event.target) &&
+        !menuRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, updatePosition]);
+
+  const toggleValue = (value) => {
+    if (selectedValues.includes(value)) {
+      onChange(selectedValues.filter((item) => item !== value));
+    } else {
+      onChange([...selectedValues, value]);
+    }
+  };
+
+  const count = selectedValues.length;
+  const buttonText =
+    count === 0
+      ? allLabel
+      : count === 1
+        ? options.find((opt) => opt.value === selectedValues[0])?.label || selectedValues[0]
+        : `${pluralLabel} (${count})`;
+
+  return (
+    <div ref={containerRef} className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => {
+          if (!open) updatePosition();
+          setOpen((current) => !current);
+        }}
+        aria-expanded={open}
+        className={`inline-flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap min-w-[140px] ${
+          count > 0
+            ? "border-[#2E5E58] bg-[#EEF6F3] text-[#1F3A34]"
+            : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+        }`}
+      >
+        <span className="truncate max-w-[150px]">{buttonText}</span>
+        <ChevronDown
+          size={16}
+          className={`shrink-0 transition-transform ${open ? "rotate-180 text-[#2E5E58]" : "text-gray-500"}`}
+        />
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }}
+            className="fixed z-[1100] w-56 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 px-2.5 py-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-gray-400">
+                {pluralLabel}
+              </span>
+              {count > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onChange([])}
+                  className="cursor-pointer text-[11px] font-semibold text-[#2E5E58] hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="mt-1 max-h-60 space-y-0.5 overflow-y-auto">
+              {options.map((option) => {
+                const checked = selectedValues.includes(option.value);
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                      checked
+                        ? "bg-[#EEF6F3] font-semibold text-[#1F3A34]"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleValue(option.value)}
+                      className="h-4 w-4 rounded accent-[#2E5E58]"
+                    />
+                    <span className="truncate">{option.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+const POSTER_IMAGE_COL_WIDTH = 68;
+const POSTER_COL_WIDTHS_STORAGE_KEY = "c2_admin_marketing_poster_col_widths";
+const POSTER_TABLE_COLUMNS = {
+  poster: { defaultWidth: 220, minWidth: 140, maxWidth: 600 },
+  type: { defaultWidth: 145, minWidth: 105, maxWidth: 260 },
+  route: { defaultWidth: 195, minWidth: 130, maxWidth: 360 },
+  placement: { defaultWidth: 105, minWidth: 85, maxWidth: 200 },
+  status: { defaultWidth: 100, minWidth: 85, maxWidth: 180 },
+  floating: { defaultWidth: 130, minWidth: 105, maxWidth: 220 },
+  engagement: { defaultWidth: 130, minWidth: 100, maxWidth: 240 },
+  actions: { defaultWidth: 205, minWidth: 185, maxWidth: 280 },
+};
+
+function getDefaultPosterColumnWidths() {
+  return Object.fromEntries(
+    Object.entries(POSTER_TABLE_COLUMNS).map(([key, cfg]) => [key, cfg.defaultWidth]),
+  );
+}
+
+function loadSavedPosterColumnWidths() {
+  const defaults = getDefaultPosterColumnWidths();
+  try {
+    const raw = window.localStorage.getItem(POSTER_COL_WIDTHS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return defaults;
+    const merged = { ...defaults };
+    for (const [key, cfg] of Object.entries(POSTER_TABLE_COLUMNS)) {
+      const value = Number(parsed[key]);
+      if (Number.isFinite(value)) {
+        merged[key] = Math.min(cfg.maxWidth, Math.max(cfg.minWidth, Math.round(value)));
+      }
+    }
+    return merged;
+  } catch {
+    return defaults;
+  }
+}
+
 const Marketing = () => {
   const itemsPerPage = useResponsivePageSize(5, 10);
+  const [columnWidths, setColumnWidths] = useState(() => loadSavedPosterColumnWidths());
+  const [resizingColumn, setResizingColumn] = useState(null);
   const customerMessageRequestKey = useRef(null);
   const customerMessageTitleRef = useRef(null);
   const customerMessageBodyRef = useRef(null);
@@ -379,9 +754,9 @@ const Marketing = () => {
   const [menuCategories, setMenuCategories] = useState([]);
   const [voucherTemplates, setVoucherTemplates] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedType, setSelectedType] = useState("");
-  const [selectedPlacement, setSelectedPlacement] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const [selectedTypes, setSelectedTypes] = useState([]);
+  const [selectedPlacements, setSelectedPlacements] = useState([]);
+  const [selectedStatuses, setSelectedStatuses] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [showAllBanners, setShowAllBanners] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -515,20 +890,25 @@ const Marketing = () => {
           .toLowerCase()
           .includes(q);
 
-      const matchesType = selectedType
-        ? banner.bannerType === selectedType
-        : true;
-      const matchesPlacement = selectedPlacement
-        ? banner.placement === selectedPlacement
-        : true;
-      const matchesStatus = selectedStatus
-        ? bannerStatusLabel(banner).toLowerCase() ===
-          selectedStatus.toLowerCase()
-        : true;
+      const matchesType =
+        selectedTypes.length > 0
+          ? selectedTypes.includes(banner.bannerType)
+          : true;
+      const matchesPlacement =
+        selectedPlacements.length > 0
+          ? selectedPlacements.includes(banner.placement)
+          : true;
+      const matchesStatus =
+        selectedStatuses.length > 0
+          ? selectedStatuses.some(
+              (status) =>
+                status.toLowerCase() === bannerStatusLabel(banner).toLowerCase(),
+            )
+          : true;
 
       return matchesSearch && matchesType && matchesPlacement && matchesStatus;
     });
-  }, [banners, searchTerm, selectedType, selectedPlacement, selectedStatus]);
+  }, [banners, searchTerm, selectedTypes, selectedPlacements, selectedStatuses]);
 
   const marketingUsageAudit = useMemo(() => {
     const grouped = new Map();
@@ -1077,21 +1457,118 @@ const Marketing = () => {
   const previewIsGif =
     selectedImageFile?.type === "image/gif" || formData.mediaType === "gif";
 
-  const SortableHeader = ({ label, columnKey, info, className = "" }) => {
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        POSTER_COL_WIDTHS_STORAGE_KEY,
+        JSON.stringify(columnWidths),
+      );
+    } catch {
+      // Ignore storage quota / private mode failures.
+    }
+  }, [columnWidths]);
+
+  const hasCustomColumnWidths = useMemo(
+    () =>
+      Object.entries(POSTER_TABLE_COLUMNS).some(
+        ([key, cfg]) => columnWidths[key] !== cfg.defaultWidth,
+      ),
+    [columnWidths],
+  );
+
+  const totalTableWidth = useMemo(
+    () =>
+      POSTER_IMAGE_COL_WIDTH +
+      Object.keys(POSTER_TABLE_COLUMNS).reduce(
+        (sum, key) => sum + (columnWidths[key] || POSTER_TABLE_COLUMNS[key].defaultWidth),
+        0,
+      ),
+    [columnWidths],
+  );
+
+  const startColumnResize = useCallback(
+    (colId, event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const cfg = POSTER_TABLE_COLUMNS[colId];
+      if (!cfg) return;
+      const startX = event.clientX;
+      const startWidth = columnWidths[colId] ?? cfg.defaultWidth;
+      setResizingColumn(colId);
+
+      const handlePointerMove = (moveEvent) => {
+        const delta = moveEvent.clientX - startX;
+        const nextWidth = Math.min(
+          cfg.maxWidth,
+          Math.max(cfg.minWidth, Math.round(startWidth + delta)),
+        );
+        setColumnWidths((prev) =>
+          prev[colId] === nextWidth ? prev : { ...prev, [colId]: nextWidth },
+        );
+      };
+
+      const handlePointerUp = () => {
+        setResizingColumn(null);
+        window.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("pointerup", handlePointerUp);
+        window.removeEventListener("pointercancel", handlePointerUp);
+      };
+
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+      window.addEventListener("pointercancel", handlePointerUp);
+    },
+    [columnWidths],
+  );
+
+  const resetColumnWidth = useCallback((colId) => {
+    const cfg = POSTER_TABLE_COLUMNS[colId];
+    if (!cfg) return;
+    setColumnWidths((prev) => ({ ...prev, [colId]: cfg.defaultWidth }));
+  }, []);
+
+  const resetAllColumnWidths = useCallback(() => {
+    setColumnWidths(getDefaultPosterColumnWidths());
+  }, []);
+
+  const ColumnResizeHandle = ({ colId }) => (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${colId} column`}
+      title="Drag to resize column (double-click to reset)"
+      onPointerDown={(event) => startColumnResize(colId, event)}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        resetColumnWidth(colId);
+      }}
+      className={`group/resize absolute right-0 top-0 bottom-0 z-20 flex w-3 cursor-col-resize select-none items-center justify-center touch-none`}
+    >
+      <span
+        className={`h-5 w-0.5 rounded-full transition-colors ${
+          resizingColumn === colId
+            ? "bg-[#2E5E58] w-1"
+            : "bg-gray-200 group-hover/resize:bg-[#2E5E58]"
+        }`}
+      />
+    </div>
+  );
+
+  const SortableHeader = ({ label, columnKey, colId, info, className = "" }) => {
     const isSorted = sortKey === columnKey;
     return (
-      <th className={`px-6 py-3 font-bold text-[11px] text-gray-500 uppercase tracking-wider border-b border-gray-100 ${className}`}>
-        <div className="flex items-center gap-1.5">
+      <th className={`relative px-4 py-3 font-bold text-[11px] text-gray-500 uppercase tracking-wider border-b border-gray-100 ${className}`}>
+        <div className="flex items-center gap-1.5 min-w-0 pr-2">
           <button
             type="button"
             onClick={() => handleSort(columnKey)}
-            className={`group inline-flex items-center gap-1.5 hover:text-[#2E5E58] cursor-pointer focus:outline-none transition-colors select-none ${
+            className={`group inline-flex items-center gap-1.5 hover:text-[#2E5E58] cursor-pointer focus:outline-none transition-colors select-none truncate ${
               isSorted ? "text-[#2E5E58] font-bold" : ""
             }`}
             title={`Sort by ${label} ${isSorted && sortDirection === "asc" ? "(Z to A)" : "(A to Z)"}`}
           >
-            <span>{label}</span>
-            <span className="inline-flex items-center">
+            <span className="truncate">{label}</span>
+            <span className="inline-flex shrink-0 items-center">
               {isSorted ? (
                 sortDirection === "asc" ? (
                   <ArrowUp size={13} className="text-[#2E5E58]" strokeWidth={2.5} />
@@ -1105,6 +1582,7 @@ const Marketing = () => {
           </button>
           {info && <InfoTooltip content={info} title={label} />}
         </div>
+        {colId && <ColumnResizeHandle colId={colId} />}
       </th>
     );
   };
@@ -1218,7 +1696,22 @@ const Marketing = () => {
                   <div>
                     <form onSubmit={sendCustomerMessage}>
                     <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2.5"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2E5E58]/10 text-[#2E5E58]"><MessageSquare size={16} /></div><div className="flex items-center gap-1.5"><h3 className="text-sm font-bold text-gray-900">Customer Broadcast</h3><InfoTooltip title="Broadcast Scope" content="Sends a push notification to active customers who enabled notifications, and records an announcement into their in-app Notifications tab." /></div></div><span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[10px] font-bold text-gray-600">In-app + Push notification</span></div>
-                    <div className="mt-3.5 grid gap-3 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]"><label className="text-xs font-semibold text-gray-700">Title<div className="mt-1 flex items-center gap-2"><input ref={customerMessageTitleRef} required maxLength={120} value={customerMessage.title} onChange={(event) => setCustomerMessage((current) => ({ ...current, title: event.target.value }))} placeholder="e.g. A little reminder from C2 Coffee" className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58] focus:ring-1 focus:ring-[#2E5E58]" /><EmojiPicker inputRef={customerMessageTitleRef} value={customerMessage.title} onChange={(title) => setCustomerMessage((current) => ({ ...current, title }))} label="Add emoji to broadcast title" /></div></label><label className="text-xs font-semibold text-gray-700">Message<div className="mt-1 flex items-start gap-2"><textarea ref={customerMessageBodyRef} required maxLength={420} rows={2} value={customerMessage.body} onChange={(event) => setCustomerMessage((current) => ({ ...current, body: event.target.value }))} placeholder="e.g. Don't forget to come by and enjoy your favourite drink today." className="w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58] focus:ring-1 focus:ring-[#2E5E58]" /><EmojiPicker inputRef={customerMessageBodyRef} value={customerMessage.body} onChange={(body) => setCustomerMessage((current) => ({ ...current, body }))} label="Add emoji to broadcast message" /></div></label></div>
+                    <div className="mt-3.5 flex flex-col gap-3">
+                      <label className="text-xs font-semibold text-gray-700">
+                        Title
+                        <div className="mt-1 flex items-center gap-2">
+                          <input ref={customerMessageTitleRef} required maxLength={120} value={customerMessage.title} onChange={(event) => setCustomerMessage((current) => ({ ...current, title: event.target.value }))} placeholder="e.g. A little reminder from C2 Coffee" className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58] focus:ring-1 focus:ring-[#2E5E58]" />
+                          <EmojiPicker inputRef={customerMessageTitleRef} value={customerMessage.title} onChange={(title) => setCustomerMessage((current) => ({ ...current, title }))} label="Add emoji to broadcast title" />
+                        </div>
+                      </label>
+                      <label className="text-xs font-semibold text-gray-700">
+                        Message
+                        <div className="mt-1 flex items-start gap-2">
+                          <textarea ref={customerMessageBodyRef} required maxLength={420} rows={3} value={customerMessage.body} onChange={(event) => setCustomerMessage((current) => ({ ...current, body: event.target.value }))} placeholder="e.g. Don't forget to come by and enjoy your favourite drink today." className="w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58] focus:ring-1 focus:ring-[#2E5E58]" />
+                          <EmojiPicker inputRef={customerMessageBodyRef} value={customerMessage.body} onChange={(body) => setCustomerMessage((current) => ({ ...current, body }))} label="Add emoji to broadcast message" />
+                        </div>
+                      </label>
+                    </div>
                     {customerMessageRetrySeconds > 0 && <p className="mt-2 text-right text-xs font-semibold text-amber-700">Messages are temporarily rate-limited. Try again in <span className="font-mono tabular-nums">{formatRetryCountdown(customerMessageRetrySeconds)}</span>.</p>}
                     <div className="mt-3 flex justify-end"><button type="submit" disabled={sendingCustomerMessage || customerMessageRetrySeconds > 0 || !customerMessage.title.trim() || !customerMessage.body.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E5E58] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1F4B43] disabled:cursor-not-allowed disabled:opacity-50"><Bell size={14} />{sendingCustomerMessage ? "Sending..." : customerMessageRetrySeconds > 0 ? `Try again in ${formatRetryCountdown(customerMessageRetrySeconds)}` : "Send broadcast"}</button></div>
                   </form>
@@ -1239,13 +1732,56 @@ const Marketing = () => {
                             <option value="monthly">Every month</option>
                           </select>
                         </label>
-                        <label className="text-xs font-semibold text-gray-700">First send time
-                          <input required type="datetime-local" value={customerMessageScheduleForm.startsAt} onChange={(event) => setCustomerMessageScheduleForm((current) => ({ ...current, startsAt: event.target.value }))} className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58]" />
-                        </label>
+                        <div className="text-xs font-semibold text-gray-700">
+                          <span className="block">First send time</span>
+                          <div className="mt-1">
+                            <DatePicker
+                              selected={parseLocalDateTimeValue(customerMessageScheduleForm.startsAt)}
+                              onChange={(date) =>
+                                setCustomerMessageScheduleForm((current) => ({
+                                  ...current,
+                                  startsAt: formatLocalDateTimeValue(date),
+                                }))
+                              }
+                              showTimeSelect
+                              timeIntervals={15}
+                              timeCaption="Time"
+                              dateFormat="dd/MM/yyyy, hh:mm aa"
+                              placeholderText="Select date & time"
+                              portalId="root-portal"
+                              popperPlacement="bottom-start"
+                              wrapperClassName="w-full"
+                              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58]"
+                              required
+                            />
+                          </div>
+                        </div>
                         {customerMessageScheduleForm.mode !== "once" && (
-                          <label className="text-xs font-semibold text-gray-700">Stop repeating (optional)
-                            <input type="datetime-local" min={customerMessageScheduleForm.startsAt || undefined} value={customerMessageScheduleForm.endsAt} onChange={(event) => setCustomerMessageScheduleForm((current) => ({ ...current, endsAt: event.target.value }))} className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58]" />
-                          </label>
+                          <div className="text-xs font-semibold text-gray-700">
+                            <span className="block">Stop repeating (optional)</span>
+                            <div className="mt-1">
+                              <DatePicker
+                                selected={parseLocalDateTimeValue(customerMessageScheduleForm.endsAt)}
+                                onChange={(date) =>
+                                  setCustomerMessageScheduleForm((current) => ({
+                                    ...current,
+                                    endsAt: formatLocalDateTimeValue(date),
+                                  }))
+                                }
+                                minDate={parseLocalDateTimeValue(customerMessageScheduleForm.startsAt) || undefined}
+                                showTimeSelect
+                                timeIntervals={15}
+                                timeCaption="Time"
+                                dateFormat="dd/MM/yyyy, hh:mm aa"
+                                placeholderText="Optional end date & time"
+                                isClearable
+                                portalId="root-portal"
+                                popperPlacement="bottom-start"
+                                wrapperClassName="w-full"
+                                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#2E5E58]"
+                              />
+                            </div>
+                          </div>
                         )}
                         {customerMessageScheduleForm.mode === "monthly" && (
                           <label className="text-xs font-semibold text-gray-700">Day of month
@@ -1423,86 +1959,104 @@ const Marketing = () => {
               />
             </div>
 
-            <div className="flex items-center gap-2.5 w-full xl:w-auto overflow-x-auto no-scrollbar pb-2 xl:pb-0 shrink-0">
-              <div className="relative shrink-0">
-                <select
-                  value={selectedType}
-                  onChange={(event) => {
-                    setSelectedType(event.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="peer appearance-none pl-4 pr-10 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none cursor-pointer min-w-[140px] whitespace-nowrap"
-                >
-                  <option value="">All types</option>
-                  {bannerTypeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                  size={16}
-                />
-              </div>
+            <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto shrink-0">
+              <MultiSelectFilterDropdown
+                allLabel="All types"
+                pluralLabel="Types"
+                options={bannerTypeOptions}
+                selectedValues={selectedTypes}
+                onChange={(next) => {
+                  setSelectedTypes(next);
+                  setCurrentPage(1);
+                }}
+              />
 
-              <div className="relative shrink-0">
-                <select
-                  value={selectedPlacement}
-                  onChange={(event) => {
-                    setSelectedPlacement(event.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="peer appearance-none pl-4 pr-10 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none cursor-pointer min-w-[140px] whitespace-nowrap"
-                >
-                  <option value="">All placements</option>
-                  <option value="home">Home</option>
-                  <option value="profile">Profile</option>
-                  <option value="both">Both</option>
-                </select>
-                <ChevronDown
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                  size={16}
-                />
-              </div>
+              <MultiSelectFilterDropdown
+                allLabel="All placements"
+                pluralLabel="Placements"
+                options={PLACEMENT_FILTER_OPTIONS}
+                selectedValues={selectedPlacements}
+                onChange={(next) => {
+                  setSelectedPlacements(next);
+                  setCurrentPage(1);
+                }}
+              />
 
-              <div className="relative shrink-0">
-                <select
-                  value={selectedStatus}
-                  onChange={(event) => {
-                    setSelectedStatus(event.target.value);
+              <MultiSelectFilterDropdown
+                allLabel="All statuses"
+                pluralLabel="Statuses"
+                options={STATUS_FILTER_OPTIONS}
+                selectedValues={selectedStatuses}
+                onChange={(next) => {
+                  setSelectedStatuses(next);
+                  setCurrentPage(1);
+                }}
+              />
+
+              {(selectedTypes.length > 0 ||
+                selectedPlacements.length > 0 ||
+                selectedStatuses.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTypes([]);
+                    setSelectedPlacements([]);
+                    setSelectedStatuses([]);
                     setCurrentPage(1);
                   }}
-                  className="peer appearance-none pl-4 pr-10 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none cursor-pointer min-w-[140px] whitespace-nowrap"
+                  className="shrink-0 cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:border-[#2E5E58] hover:text-[#2E5E58] whitespace-nowrap"
                 >
-                  <option value="">All statuses</option>
-                  <option value="Active">Active</option>
-                  <option value="Live">Live</option>
-                  <option value="Scheduled">Scheduled</option>
-                  <option value="Ended">Ended</option>
-                  <option value="Inactive">Inactive</option>
-                </select>
-                <ChevronDown
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                  size={16}
-                />
-              </div>
+                  Clear filters
+                </button>
+              )}
+
+              {hasCustomColumnWidths && (
+                <button
+                  type="button"
+                  onClick={resetAllColumnWidths}
+                  title="Reset table column widths to defaults"
+                  className="shrink-0 cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:border-[#2E5E58] hover:text-[#2E5E58] whitespace-nowrap"
+                >
+                  Reset columns
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left text-sm whitespace-nowrap">
+          <div className={`overflow-x-auto flex-1 ${resizingColumn ? "select-none cursor-col-resize" : ""}`}>
+            <table
+              className="table-fixed text-left text-sm min-w-full"
+              style={{ width: `${totalTableWidth}px` }}
+            >
+              <colgroup>
+                <col style={{ width: `${POSTER_IMAGE_COL_WIDTH}px` }} />
+                <col style={{ width: `${columnWidths.poster}px` }} />
+                <col style={{ width: `${columnWidths.type}px` }} />
+                <col style={{ width: `${columnWidths.route}px` }} />
+                <col style={{ width: `${columnWidths.placement}px` }} />
+                <col style={{ width: `${columnWidths.status}px` }} />
+                <col style={{ width: `${columnWidths.floating}px` }} />
+                <col style={{ width: `${columnWidths.engagement}px` }} />
+                <col style={{ width: `${columnWidths.actions}px` }} />
+              </colgroup>
               <thead className="bg-gray-50/80 sticky top-0 z-10 border-b border-gray-100">
                 <tr>
-                  <SortableHeader label="Poster" columnKey="title" />
-                  <SortableHeader label="Type" columnKey="type" />
-                  <SortableHeader label="Route" columnKey="route" />
-                  <SortableHeader label="Placement" columnKey="placement" />
-                  <SortableHeader label="Status" columnKey="status" />
-                  <SortableHeader label="Floating" columnKey="floating" info="Priority floating banners appear as overlay popups on the mobile app home screen." />
-                  <SortableHeader label="Engagement" columnKey="engagement" info="Recorded views and click-through counts from customers." />
-                  <th className="px-6 py-3 font-bold text-[11px] text-gray-500 uppercase tracking-wider text-center">
+                  <th
+                    aria-label="Poster image"
+                    className="sticky left-0 z-20 bg-gray-50 px-3 py-3 text-center text-[11px] font-bold uppercase tracking-wider text-gray-500 border-b border-r border-gray-100 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.06)]"
+                  >
+                    Img
+                  </th>
+                  <SortableHeader label="Poster" columnKey="title" colId="poster" />
+                  <SortableHeader label="Type" columnKey="type" colId="type" />
+                  <SortableHeader label="Route" columnKey="route" colId="route" />
+                  <SortableHeader label="Placement" columnKey="placement" colId="placement" />
+                  <SortableHeader label="Status" columnKey="status" colId="status" />
+                  <SortableHeader label="Floating" columnKey="floating" colId="floating" info="Priority floating banners appear as overlay popups on the mobile app home screen." />
+                  <SortableHeader label="Engagement" columnKey="engagement" colId="engagement" info="Recorded views and click-through counts from customers." />
+                  <th className="relative px-4 py-3 font-bold text-[11px] text-gray-500 uppercase tracking-wider text-center border-b border-gray-100">
                     Actions
+                    <ColumnResizeHandle colId="actions" />
                   </th>
                 </tr>
               </thead>
@@ -1511,76 +2065,95 @@ const Marketing = () => {
                   currentRows.map((banner) => (
                     <tr
                       key={banner.id}
-                      className="hover:bg-gray-50 transition-colors"
+                      className="group hover:bg-gray-50 transition-colors"
                     >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={resolveImageUrl(banner.imageSource)}
-                            alt={banner.title}
-                            className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0 bg-gray-50"
-                          />
-                          <div className="min-w-0">
-                            <p className="font-semibold text-gray-900 truncate">
-                              {banner.title}
-                            </p>
-                            <p className="text-xs text-gray-500 truncate">
-                              {banner.subtitle}
-                            </p>
-                          </div>
+                      <td className="sticky left-0 z-10 bg-white group-hover:bg-gray-50 px-3 py-3.5 border-r border-gray-100 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.06)] transition-colors">
+                        <img
+                          src={resolveImageUrl(banner.imageSource)}
+                          alt={banner.title}
+                          title={banner.title}
+                          className="w-11 h-11 rounded-xl object-cover border border-gray-200 bg-gray-50 mx-auto"
+                        />
+                      </td>
+                      <td className="px-4 py-3.5 overflow-hidden">
+                        <div className="min-w-0">
+                          <p
+                            title={banner.title}
+                            className="font-semibold text-gray-900 truncate"
+                          >
+                            {banner.title}
+                          </p>
+                          <p
+                            title={banner.subtitle}
+                            className="text-xs text-gray-500 truncate mt-0.5"
+                          >
+                            {banner.subtitle}
+                          </p>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-bold bg-[#EAF2EF] text-[#1F3A34]">
+                      <td className="px-4 py-3.5 overflow-hidden">
+                        <span
+                          title={bannerTypeLabel(banner.bannerType)}
+                          className="inline-flex max-w-full truncate px-2.5 py-1 rounded-md text-xs font-bold bg-[#EAF2EF] text-[#1F3A34]"
+                        >
                           {bannerTypeLabel(banner.bannerType)}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-gray-700">
-                        <div>
-                          <p className="font-medium text-gray-900">
+                      <td className="px-4 py-3.5 text-gray-700 overflow-hidden">
+                        <div className="min-w-0">
+                          <p
+                            title={routeLabel(banner)}
+                            className="font-medium text-gray-900 truncate"
+                          >
                             {routeLabel(banner)}
                           </p>
                           {banner.targetLabel ? (
-                            <p className="text-xs text-gray-500 mt-0.5 truncate max-w-[280px]">
+                            <p
+                              title={banner.targetLabel}
+                              className="text-xs text-gray-500 mt-0.5 truncate"
+                            >
                               {banner.targetLabel}
                             </p>
                           ) : null}
                           {["event", "partner"].includes(banner.bannerType) &&
                           banner.scheduleLabel ? (
-                            <p className="text-xs text-gray-500 mt-0.5">
+                            <p
+                              title={banner.scheduleLabel}
+                              className="text-xs text-gray-500 mt-0.5 truncate"
+                            >
                               {banner.scheduleLabel}
                             </p>
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-gray-700 capitalize">
+                      <td className="px-4 py-3.5 text-gray-700 capitalize truncate">
                         {banner.placement || "both"}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-3.5 overflow-hidden">
                         <span
-                          className={`px-2.5 py-1 text-xs font-bold rounded-md ${statusClassMap[bannerStatusLabel(banner)] || statusClassMap.Active}`}
+                          className={`inline-flex px-2.5 py-1 text-xs font-bold rounded-md ${statusClassMap[bannerStatusLabel(banner)] || statusClassMap.Active}`}
                         >
                           {bannerStatusLabel(banner)}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-3.5 overflow-hidden">
                         {banner.floatingPriority ? (
-                          <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-bold bg-[#D1FADF] text-[#039855]">
+                          <span className="inline-flex max-w-full truncate px-2.5 py-1 rounded-md text-xs font-bold bg-[#D1FADF] text-[#039855]">
                             Floating banner
                           </span>
                         ) : (
-                          <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-500">
+                          <span className="inline-flex max-w-full truncate px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-500">
                             Not priority
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-gray-700">
+                      <td className="px-4 py-3.5 text-gray-700 overflow-hidden">
                         {banner.bannerType === "partner" ? (
-                          <div>
-                            <p className="font-medium text-gray-900">
+                          <div className="min-w-0">
+                            <p className="font-medium text-gray-900 truncate">
                               {Number(banner.clicks || 0)} clicks
                             </p>
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-gray-500 truncate">
                               {Number(banner.impressions || 0)} views ·{" "}
                               {Number(banner.impressions || 0) > 0
                                 ? (
@@ -1596,8 +2169,8 @@ const Marketing = () => {
                           <span className="text-gray-400">—</span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-center">
-                        <div className="inline-flex items-center gap-2">
+                      <td className="px-4 py-3.5 text-center">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => void notifyCustomers(banner)}
@@ -1608,9 +2181,9 @@ const Marketing = () => {
                               )
                             }
                             title="Send this poster to customers again"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1F3A34] text-sm font-semibold text-[#1F3A34] bg-white hover:bg-[#EAF2EF] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1F3A34] text-xs font-semibold text-[#1F3A34] bg-white hover:bg-[#EAF2EF] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
                           >
-                            <Bell size={15} />{" "}
+                            <Bell size={14} />{" "}
                             {notifyingBannerId === banner.id
                               ? "Sending..."
                               : "Notify"}
@@ -1618,16 +2191,16 @@ const Marketing = () => {
                           <button
                             type="button"
                             onClick={() => openEditModal(banner)}
-                            className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50"
+                            className="px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 whitespace-nowrap"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => void removeBanner(banner)}
-                            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-gray-300 text-gray-500 bg-white hover:bg-red-50 hover:text-red-600"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-300 text-gray-500 bg-white hover:bg-red-50 hover:text-red-600 shrink-0"
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={15} />
                           </button>
                         </div>
                       </td>
@@ -1636,7 +2209,7 @@ const Marketing = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan="8"
+                      colSpan="9"
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       {loading
