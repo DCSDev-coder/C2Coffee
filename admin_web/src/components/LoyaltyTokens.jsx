@@ -5,7 +5,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import {
   Search, ChevronDown, Download, Users, Coins, ShoppingBag, X, Eye,
   Edit3, CheckCircle2, Ticket, Percent, ArrowRight,
-  ArrowUp, ArrowDown, ArrowUpDown
+  ArrowUp, ArrowDown, ArrowUpDown, SlidersHorizontal
 } from "lucide-react";
 import Pagination from './Pagination';
 import InfoTooltip from './InfoTooltip';
@@ -291,6 +291,9 @@ const LoyaltyTokens = () => {
   const [employeeReportError, setEmployeeReportError] = useState('');
   const [subsidyPolicies, setSubsidyPolicies] = useState(null);
   const [subsidyPolicyForm, setSubsidyPolicyForm] = useState({ employee_amount: '', intern_amount: '', confirmation_password: '' });
+  const [showAllowanceSettingsModal, setShowAllowanceSettingsModal] = useState(false);
+  const [showMonthlyAllowanceRecords, setShowMonthlyAllowanceRecords] = useState(true);
+  const [showEmployeePurchaseHistory, setShowEmployeePurchaseHistory] = useState(false);
   const [subsidyPolicyError, setSubsidyPolicyError] = useState('');
   const [subsidyPolicySaved, setSubsidyPolicySaved] = useState('');
   const [subsidyPolicySaving, setSubsidyPolicySaving] = useState(false);
@@ -565,48 +568,135 @@ const LoyaltyTokens = () => {
         ])
       }
     ], `employee-token-audit-${employeeReportMonth}.csv`);
+    const hasPendingPolicy =
+      subsidyPolicies?.pending?.employee_amount !== null &&
+      subsidyPolicies?.pending?.employee_amount !== undefined;
     return (
       <div className="h-full overflow-y-auto px-4 sm:px-6 md:px-8 pb-8 pt-2 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Employee Allowance Audit</h1>
             <p className="text-sm text-gray-500 mt-1">Monthly company-funded C2 Credit and employee purchase audit.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input type="month" value={employeeReportMonth} onChange={(event) => setEmployeeReportMonth(event.target.value)} className="px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold" />
-            <button onClick={exportEmployeeReport} disabled={!allowances.length && !purchases.length} className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold hover:bg-gray-50 disabled:opacity-50"><Download size={15} className="inline mr-1" />Export</button>
-            <button onClick={() => setActiveView('list')} className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold hover:bg-gray-50">Back to C2 Credit Ledger</button>
+            <button
+              type="button"
+              onClick={() => setShowAllowanceSettingsModal(true)}
+              className="relative inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#2E5E58]/30 bg-[#F3F7F6] text-sm font-semibold text-[#1F3A34] hover:bg-[#E6F0EE] transition-colors"
+            >
+              <SlidersHorizontal size={15} />
+              <span>Allowance settings</span>
+              {hasPendingPolicy && (
+                <span className="h-2 w-2 rounded-full bg-amber-500" title="Pending changes scheduled for next period" />
+              )}
+            </button>
+            <button onClick={exportEmployeeReport} disabled={!allowances.length && !purchases.length} className="cursor-pointer px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold hover:bg-gray-50 disabled:opacity-50"><Download size={15} className="inline mr-1" />Export</button>
+            <button onClick={() => setActiveView('list')} className="cursor-pointer px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-semibold hover:bg-gray-50">Back to C2 Credit Ledger</button>
           </div>
         </div>
-        <form onSubmit={submitSubsidyPolicy} className="rounded-xl border border-[#B7CFCA] bg-[#F3F7F6] p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h2 className="font-bold text-gray-900">Company allowance settings</h2>
-              <p className="mt-1 text-sm text-gray-600">
-                Changes are scheduled for {subsidyPolicies?.next_period?.start || 'the next month'} and never change an issued allowance.
-              </p>
-              {subsidyPolicies?.pending?.employee_amount !== null && subsidyPolicies?.pending?.employee_amount !== undefined && (
-                <p className="mt-1 text-xs font-semibold text-[#1F3A34]">Pending values are already scheduled for the next period.</p>
+        {showAllowanceSettingsModal && createPortal(
+          <div
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/45 p-4"
+            onClick={() => setShowAllowanceSettingsModal(false)}
+          >
+            <form
+              onSubmit={submitSubsidyPolicy}
+              onClick={(event) => event.stopPropagation()}
+              className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF6F3] text-[#2E5E58]">
+                    <SlidersHorizontal size={18} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900">Company allowance settings</h2>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      Changes are scheduled for {subsidyPolicies?.next_period?.start || 'the next month'} and never change an issued allowance.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllowanceSettingsModal(false)}
+                  aria-label="Close allowance settings"
+                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {hasPendingPolicy && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                  Pending values are already scheduled for the next period.
+                </div>
               )}
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="text-xs font-bold text-gray-600">Employee / month
-                <input type="number" min="0" max="100000" required value={subsidyPolicyForm.employee_amount} onChange={(event) => setSubsidyPolicyForm((previous) => ({ ...previous, employee_amount: event.target.value }))} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" />
-              </label>
-              <label className="text-xs font-bold text-gray-600">Intern / month
-                <input type="number" min="0" max="100000" required value={subsidyPolicyForm.intern_amount} onChange={(event) => setSubsidyPolicyForm((previous) => ({ ...previous, intern_amount: event.target.value }))} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" />
-              </label>
-              <label className="text-xs font-bold text-gray-600">Admin password
-                <input type="password" minLength="8" required value={subsidyPolicyForm.confirmation_password} onChange={(event) => setSubsidyPolicyForm((previous) => ({ ...previous, confirmation_password: event.target.value }))} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" />
-              </label>
-            </div>
-            <button type="submit" disabled={subsidyPolicySaving} className="rounded-lg bg-[#2E5E58] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1F3A34] disabled:opacity-50">
-              {subsidyPolicySaving ? 'Scheduling...' : 'Schedule changes'}
-            </button>
-          </div>
-          {subsidyPolicyError && <p className="mt-3 text-sm font-semibold text-red-700">{subsidyPolicyError}</p>}
-          {subsidyPolicySaved && <p className="mt-3 text-sm font-semibold text-[#1F3A34]">{subsidyPolicySaved}</p>}
-        </form>
+
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="block text-xs font-bold text-gray-700">
+                    Employee / month
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000"
+                      required
+                      value={subsidyPolicyForm.employee_amount}
+                      onChange={(event) => setSubsidyPolicyForm((previous) => ({ ...previous, employee_amount: event.target.value }))}
+                      className="mt-1.5 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-[#2E5E58] focus:outline-none focus:ring-2 focus:ring-[#2E5E58]/15"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-gray-700">
+                    Intern / month
+                    <input
+                      type="number"
+                      min="0"
+                      max="100000"
+                      required
+                      value={subsidyPolicyForm.intern_amount}
+                      onChange={(event) => setSubsidyPolicyForm((previous) => ({ ...previous, intern_amount: event.target.value }))}
+                      className="mt-1.5 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-[#2E5E58] focus:outline-none focus:ring-2 focus:ring-[#2E5E58]/15"
+                    />
+                  </label>
+                </div>
+                <label className="block text-xs font-bold text-gray-700">
+                  Admin password
+                  <input
+                    type="password"
+                    minLength="8"
+                    required
+                    placeholder="Enter your admin password to confirm"
+                    value={subsidyPolicyForm.confirmation_password}
+                    onChange={(event) => setSubsidyPolicyForm((previous) => ({ ...previous, confirmation_password: event.target.value }))}
+                    className="mt-1.5 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-[#2E5E58] focus:outline-none focus:ring-2 focus:ring-[#2E5E58]/15"
+                  />
+                </label>
+              </div>
+
+              {subsidyPolicyError && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{subsidyPolicyError}</p>}
+              {subsidyPolicySaved && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-[#1F3A34]">{subsidyPolicySaved}</p>}
+
+              <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowAllowanceSettingsModal(false)}
+                  className="cursor-pointer rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={subsidyPolicySaving}
+                  className="cursor-pointer rounded-xl bg-[#2E5E58] px-4 py-2 text-sm font-bold text-white hover:bg-[#1F3A34] disabled:opacity-50"
+                >
+                  {subsidyPolicySaving ? 'Scheduling...' : 'Schedule changes'}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
         {employeeReportError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{employeeReportError}</div>}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
           <KPICard title="Issued / eligible" value={employeeReportLoading ? '—' : `${Number(summary.employeesIssued || 0).toLocaleString('en-US')} / ${Number(summary.employeesEligible || 0).toLocaleString('en-US')}`} icon={Users} iconBg="bg-[#1F3A34]/10 text-[#1F3A34]" />
@@ -617,18 +707,58 @@ const LoyaltyTokens = () => {
           <KPICard title="Ending" value={Number(summary.endingBalance || 0).toLocaleString('en-US')} icon={Coins} iconBg="bg-indigo-500/10 text-indigo-700" />
         </div>
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Monthly allowance records</h2></div>
-          <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr>{['Employee','Period','Carried','Top-up','Refunded','Remaining','Status'].map((label) => <th key={label} className="px-5 py-3 text-left text-xs font-bold uppercase text-gray-500">{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">
-            {allowances.map((row) => <tr key={`${row.userId}-${row.periodStart}`}><td className="px-5 py-3"><p className="font-semibold">{row.employee}</p><p className="text-xs text-gray-500">{row.email || row.phone}</p><p className="text-[11px] font-bold uppercase text-[#1F3A34]">{row.role || 'employee'}</p></td><td className="px-5 py-3">{row.role === 'boss' ? 'Unlimited' : row.issued ? `${String(row.periodStart).slice(0,10)} – ${String(row.periodEnd).slice(0,10)}` : 'Not issued this month'}</td><td className="px-5 py-3">{row.role === 'boss' ? '—' : row.carriedForward}</td><td className="px-5 py-3 font-semibold">{row.role === 'boss' ? '∞' : row.granted}</td><td className="px-5 py-3">{row.role === 'boss' ? '—' : row.refunded}</td><td className="px-5 py-3 font-semibold">{row.role === 'boss' ? '∞' : row.remaining}</td><td className="px-5 py-3 capitalize">{String(row.status).replaceAll('_',' ')}</td></tr>)}
-            {!allowances.length && <tr><td colSpan="7" className="px-5 py-8 text-center text-gray-500">No employee allowance records for this month.</td></tr>}
-          </tbody></table></div>
+          <button
+            type="button"
+            onClick={() => setShowMonthlyAllowanceRecords((open) => !open)}
+            aria-expanded={showMonthlyAllowanceRecords}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left hover:bg-gray-50/70 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-bold text-gray-900">Monthly allowance records</h2>
+              <span className="rounded-full bg-[#EEF6F3] px-2.5 py-0.5 text-xs font-semibold text-[#1F3A34]">
+                {allowances.length}
+              </span>
+            </div>
+            <ChevronDown
+              size={18}
+              className={`shrink-0 text-gray-500 transition-transform duration-200 ${
+                showMonthlyAllowanceRecords ? 'rotate-180 text-[#2E5E58]' : ''
+              }`}
+            />
+          </button>
+          {showMonthlyAllowanceRecords && (
+            <div className="border-t border-gray-100 overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr>{['Employee','Period','Carried','Top-up','Refunded','Remaining','Status'].map((label) => <th key={label} className="px-5 py-3 text-left text-xs font-bold uppercase text-gray-500">{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">
+              {allowances.map((row) => <tr key={`${row.userId}-${row.periodStart}`}><td className="px-5 py-3"><p className="font-semibold">{row.employee}</p><p className="text-xs text-gray-500">{row.email || row.phone}</p><p className="text-[11px] font-bold uppercase text-[#1F3A34]">{row.role || 'employee'}</p></td><td className="px-5 py-3">{row.role === 'boss' ? 'Unlimited' : row.issued ? `${String(row.periodStart).slice(0,10)} – ${String(row.periodEnd).slice(0,10)}` : 'Not issued this month'}</td><td className="px-5 py-3">{row.role === 'boss' ? '—' : row.carriedForward}</td><td className="px-5 py-3 font-semibold">{row.role === 'boss' ? '∞' : row.granted}</td><td className="px-5 py-3">{row.role === 'boss' ? '—' : row.refunded}</td><td className="px-5 py-3 font-semibold">{row.role === 'boss' ? '∞' : row.remaining}</td><td className="px-5 py-3 capitalize">{String(row.status).replaceAll('_',' ')}</td></tr>)}
+              {!allowances.length && <tr><td colSpan="7" className="px-5 py-8 text-center text-gray-500">No employee allowance records for this month.</td></tr>}
+            </tbody></table></div>
+          )}
         </div>
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Employee purchase history</h2></div>
-          <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr>{['Order','Employee','Outlet & items','Company','Refunded','Personal','Status','Tier cup'].map((label) => <th key={label} className="px-5 py-3 text-left text-xs font-bold uppercase text-gray-500">{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">
-            {purchases.map((row) => <tr key={row.id}><td className="px-5 py-3"><p className="font-semibold">{row.orderRef}</p><p className="text-xs text-gray-500">{new Date(row.createdAt).toLocaleString('en-MY')}</p></td><td className="px-5 py-3">{row.employee}</td><td className="px-5 py-3"><p className="font-medium">{row.outlet}</p><p className="text-xs text-gray-500 max-w-md">{row.items}</p></td><td className="px-5 py-3 font-semibold">{row.allowanceTokens}</td><td className="px-5 py-3">{row.refundedAllowanceTokens}</td><td className="px-5 py-3">{row.personalTokens}</td><td className="px-5 py-3 capitalize">{String(row.status).replaceAll('_',' ')}</td><td className="px-5 py-3 font-semibold text-gray-600">No</td></tr>)}
-            {!purchases.length && <tr><td colSpan="8" className="px-5 py-8 text-center text-gray-500">No allowance-funded employee purchases for this month.</td></tr>}
-          </tbody></table></div>
+          <button
+            type="button"
+            onClick={() => setShowEmployeePurchaseHistory((open) => !open)}
+            aria-expanded={showEmployeePurchaseHistory}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left hover:bg-gray-50/70 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-bold text-gray-900">Employee purchase history</h2>
+              <span className="rounded-full bg-[#EEF6F3] px-2.5 py-0.5 text-xs font-semibold text-[#1F3A34]">
+                {purchases.length}
+              </span>
+            </div>
+            <ChevronDown
+              size={18}
+              className={`shrink-0 text-gray-500 transition-transform duration-200 ${
+                showEmployeePurchaseHistory ? 'rotate-180 text-[#2E5E58]' : ''
+              }`}
+            />
+          </button>
+          {showEmployeePurchaseHistory && (
+            <div className="border-t border-gray-100 overflow-x-auto"><table className="min-w-full text-sm"><thead className="bg-gray-50"><tr>{['Order','Employee','Outlet & items','Company','Refunded','Personal','Status','Tier cup'].map((label) => <th key={label} className="px-5 py-3 text-left text-xs font-bold uppercase text-gray-500">{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">
+              {purchases.map((row) => <tr key={row.id}><td className="px-5 py-3"><p className="font-semibold">{row.orderRef}</p><p className="text-xs text-gray-500">{new Date(row.createdAt).toLocaleString('en-MY')}</p></td><td className="px-5 py-3">{row.employee}</td><td className="px-5 py-3"><p className="font-medium">{row.outlet}</p><p className="text-xs text-gray-500 max-w-md">{row.items}</p></td><td className="px-5 py-3 font-semibold">{row.allowanceTokens}</td><td className="px-5 py-3">{row.refundedAllowanceTokens}</td><td className="px-5 py-3">{row.personalTokens}</td><td className="px-5 py-3 capitalize">{String(row.status).replaceAll('_',' ')}</td><td className="px-5 py-3 font-semibold text-gray-600">No</td></tr>)}
+              {!purchases.length && <tr><td colSpan="8" className="px-5 py-8 text-center text-gray-500">No allowance-funded employee purchases for this month.</td></tr>}
+            </tbody></table></div>
+          )}
         </div>
       </div>
     );

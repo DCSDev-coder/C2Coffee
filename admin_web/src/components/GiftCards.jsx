@@ -64,7 +64,7 @@ const StatCard = ({ title, value, info, icon: Icon, iconBg = 'bg-[#2E5E58]/10 te
   );
 };
 
-export default function GiftCards({ currentUser }) {
+export default function GiftCards({ currentUser, embedded = false }) {
   const itemsPerPage = useResponsivePageSize(5, 10);
   const [cards, setCards] = useState([]);
   const [search, setSearch] = useState('');
@@ -306,21 +306,23 @@ export default function GiftCards({ currentUser }) {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pb-8 pt-2 space-y-6 min-w-0 overflow-x-hidden">
+    <div className={embedded ? 'w-full space-y-6 min-w-0 overflow-x-hidden' : 'w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pb-8 pt-2 space-y-6 min-w-0 overflow-x-hidden'}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <Gift className="text-[#1E433A]" size={22} />
-              Gift Cards
-            </h1>
-            <InfoTooltip
-              title="Gift Cards Management"
-              content="Issue, audit, and track customer gift cards with real-time balance reconciliation."
-            />
-          </div>
-          <p className="mt-1 text-xs sm:text-sm text-gray-500">
+          {!embedded && (
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                <Gift className="text-[#1E433A]" size={22} />
+                Gift Cards
+              </h1>
+              <InfoTooltip
+                title="Gift Cards Management"
+                content="Issue, audit, and track customer gift cards with real-time balance reconciliation."
+              />
+            </div>
+          )}
+          <p className={embedded ? 'text-xs sm:text-sm text-gray-500' : 'mt-1 text-xs sm:text-sm text-gray-500'}>
             Issue, audit, and track customer gift cards with real-time balance reconciliation.
           </p>
         </div>

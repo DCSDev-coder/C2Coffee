@@ -308,7 +308,7 @@ function CampaignForm({ initial, catalogue, readiness, onClose, onSaved }) {
   );
 }
 
-export default function PromotionalAddons() {
+export default function PromotionalAddons({ embedded = false }) {
   const [campaigns, setCampaigns] = useState([]);
   const [catalogue, setCatalogue] = useState({});
   const [readiness, setReadiness] = useState([]);
@@ -379,12 +379,16 @@ export default function PromotionalAddons() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-8 pt-2 sm:px-6 md:px-8">
+    <div className={embedded ? 'w-full space-y-5' : 'mx-auto w-full max-w-7xl space-y-5 px-4 pb-8 pt-2 sm:px-6 md:px-8'}>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-[#2E5E58]"><Sparkles size={18} /><span className="text-xs font-bold uppercase tracking-[0.14em]">Marketing & Loyalty</span><InfoTooltip title="Promotional Add-ons" content="Reward qualifying purchases with a free or fixed-price item. Campaigns can offer customer choice or secure server-side random assignment." /></div>
-          <h1 className="mt-1 text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Promotional Add-ons</h1>
-          <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-gray-600 sm:text-sm">Build collectible, gift, food, or merchandise offers without exposing reward-only products in the normal menu.</p>
+          {!embedded && (
+            <>
+              <div className="flex items-center gap-2 text-[#2E5E58]"><Sparkles size={18} /><span className="text-xs font-bold uppercase tracking-[0.14em]">Marketing & Loyalty</span><InfoTooltip title="Promotional Add-ons" content="Reward qualifying purchases with a free or fixed-price item. Campaigns can offer customer choice or secure server-side random assignment." /></div>
+              <h1 className="mt-1 text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Promotional Add-ons</h1>
+            </>
+          )}
+          <p className={embedded ? 'max-w-3xl text-xs leading-relaxed text-gray-600 sm:text-sm' : 'mt-1.5 max-w-3xl text-xs leading-relaxed text-gray-600 sm:text-sm'}>Build collectible, gift, food, or merchandise offers without exposing reward-only products in the normal menu.</p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void refresh()} className="rounded-xl border border-gray-200 bg-white p-2.5 text-gray-700 shadow-2xs hover:bg-gray-50" aria-label="Refresh promotional add-ons"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></button>

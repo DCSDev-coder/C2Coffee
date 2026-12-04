@@ -362,7 +362,7 @@ function ProgramForm({ initial, vouchers, onClose, onSaved }) {
   ) : null;
 }
 
-export default function ReferralProgram() {
+export default function ReferralProgram({ embedded = false }) {
   const [programs, setPrograms] = useState([]);
   const [vouchers, setVouchers] = useState([]);
   const [rewardJobs, setRewardJobs] = useState([]);
@@ -515,20 +515,24 @@ export default function ReferralProgram() {
   }, [filteredPrograms, currentPage, showAllPrograms, itemsPerPage]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pb-8 pt-2 space-y-6 min-w-0 overflow-x-hidden">
+    <div className={embedded ? 'w-full space-y-6 min-w-0 overflow-x-hidden' : 'w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pb-8 pt-2 space-y-6 min-w-0 overflow-x-hidden'}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#2E5E58]">
-            <Share2 size={18} />
-            <span className="text-xs font-bold uppercase tracking-[0.14em]">Marketing & Loyalty</span>
-            <InfoTooltip
-              title="Referral Strategy"
-              content="Encourage word-of-mouth growth. When existing customers invite friends, both parties earn configured rewards upon first order fulfillment."
-            />
-          </div>
-          <h1 className="mt-1 text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Referral Program</h1>
-          <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-gray-600 leading-relaxed break-words">
+          {!embedded && (
+            <>
+              <div className="flex items-center gap-2 text-[#2E5E58]">
+                <Share2 size={18} />
+                <span className="text-xs font-bold uppercase tracking-[0.14em]">Marketing & Loyalty</span>
+                <InfoTooltip
+                  title="Referral Strategy"
+                  content="Encourage word-of-mouth growth. When existing customers invite friends, both parties earn configured rewards upon first order fulfillment."
+                />
+              </div>
+              <h1 className="mt-1 text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Referral Program</h1>
+            </>
+          )}
+          <p className={embedded ? 'max-w-2xl text-xs sm:text-sm text-gray-600 leading-relaxed break-words' : 'mt-1.5 max-w-2xl text-xs sm:text-sm text-gray-600 leading-relaxed break-words'}>
             The friend receives their reward when claiming an eligible code. The referrer receives theirs after the friend's first collected order.
           </p>
         </div>

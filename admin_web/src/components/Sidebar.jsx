@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  LayoutDashboard, Users, ShoppingBag, Ticket, Coins, Crown, Package, Gift,
-  Coffee, Megaphone, LineChart, UserCog, ClipboardList, Settings, LogOut, UserCheck, Printer, SlidersHorizontal, BookOpen, Share2, MapPin, Building2, MonitorSmartphone, DatabaseZap, Sparkles, X, ChevronDown, ChevronRight, Truck, Warehouse, ClipboardCheck, RotateCcw, AlertTriangle, ArrowRightLeft, Trash2, Link2
+  LayoutDashboard, Users, ShoppingBag, Ticket, Coins, Crown, Package,
+  Coffee, Megaphone, LineChart, UserCog, ClipboardList, Settings, LogOut, UserCheck, Printer, SlidersHorizontal, BookOpen, MapPin, Building2, MonitorSmartphone, DatabaseZap, X, ChevronDown, ChevronRight, Truck, Warehouse, ClipboardCheck, RotateCcw, AlertTriangle, ArrowRightLeft, Trash2, Link2
 } from 'lucide-react';
 
 import { canAccessAdminPage } from '../lib/adminPermissions';
@@ -43,10 +43,7 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout, currentTenant, current
     { name: 'Audit Trail', icon: ClipboardList, section: 'Stock Management' },
     { name: 'Wastage Record', icon: Trash2, section: 'Stock Management' },
     { name: 'Marketing', icon: Megaphone, section: 'Marketing & loyalty' },
-    { name: 'Voucher', label: 'Vouchers & Special Hours', icon: Ticket, section: 'Marketing & loyalty' },
-    { name: 'Gift Cards', icon: Gift, section: 'Marketing & loyalty' },
-    { name: 'Referral Program', icon: Share2, section: 'Marketing & loyalty' },
-    { name: 'Promotional Add-ons', icon: Sparkles, section: 'Marketing & loyalty' },
+    { name: 'Voucher', label: 'Promotions', icon: Ticket, section: 'Marketing & loyalty' },
     { name: 'C2 Credit Ledger', icon: Coins, section: 'Marketing & loyalty' },
     { name: 'Tier Management', icon: Crown, section: 'Marketing & loyalty' },
     { name: 'Finance', icon: LineChart, section: 'Reports' },

@@ -1,0 +1,6 @@
+services:
+  c2-api:
+    build:
+      context: D:\C2Coffee\api
+      dockerfile: Dockerfile
+    image: c2coffee-api:local-category-reorder

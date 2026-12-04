@@ -19,9 +19,6 @@ const BaristaConsole = lazy(() => import('./components/BaristaConsole'));
 const Customers = lazy(() => import('./components/Customers'));
 const Orders = lazy(() => import('./components/Orders'));
 const Profile = lazy(() => import('./components/Profile'));
-const GiftCards = lazy(() => import('./components/GiftCards'));
-const ReferralProgram = lazy(() => import('./components/ReferralProgram'));
-const PromotionalAddons = lazy(() => import('./components/PromotionalAddons'));
 const LoyaltyTokens = lazy(() => import('./components/LoyaltyTokens'));
 const Menu = lazy(() => import('./components/Menu'));
 const DealsAndVouchers = lazy(() => import('./components/DealsAndVouchers'));
@@ -182,14 +179,14 @@ function AppContent({
           />
         )}
         {currentPage === 'Profile' && <Profile onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} currentUser={currentUser} onUpdateUser={handleUpdateUser} onVerifyRecoveryEmail={onVerifyRecoveryEmail} />}
-        {currentPage === 'Voucher' && <DealsAndVouchers initialTab="vouchers" onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
-        {currentPage === 'Gift Cards' && <GiftCards currentUser={currentUser} />}
-        {currentPage === 'Referral Program' && <ReferralProgram />}
-        {currentPage === 'Promotional Add-ons' && <PromotionalAddons />}
+        {currentPage === 'Voucher' && <DealsAndVouchers initialTab="vouchers" currentUser={currentUser} onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
+        {currentPage === 'Gift Cards' && <DealsAndVouchers initialTab="gift_cards" currentUser={currentUser} onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
+        {currentPage === 'Referral Program' && <DealsAndVouchers initialTab="referral_program" currentUser={currentUser} onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
+        {currentPage === 'Promotional Add-ons' && <DealsAndVouchers initialTab="promotional_addons" currentUser={currentUser} onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
         {currentPage === 'C2 Credit Ledger' && <LoyaltyTokens onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
         {currentPage === 'Tier Management' && <TierManagement onBack={() => navigateWithPrompt('C2 Credit Ledger')} />}
         {currentPage === 'Menu' && <Menu onNavigate={navigateWithPrompt} />}
-        {currentPage === 'Mobile Scheduled Prices' && <DealsAndVouchers initialTab="special_hours" onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
+        {currentPage === 'Mobile Scheduled Prices' && <DealsAndVouchers initialTab="special_hours" currentUser={currentUser} onBack={() => navigateWithPrompt(prevPage || 'Dashboard')} onNavigate={navigateWithPrompt} />}
         {currentPage === 'Options & Nutrition' && <OptionsNutrition />}
         {currentPage === 'Suppliers' && <StorehubStockPage section="suppliers" onNavigate={navigateWithPrompt} />}
         {currentPage === 'Stock Recipes' && <Inventory initialTab="recipes" pageTitle="Stock Recipes" pageSubtitle="Link menu items and options to inventory ingredients for automatic deduction." />}
@@ -328,7 +325,7 @@ function App() {
 
   const layoutCurrentPage = ['Refunds'].includes(currentPage) ? 'Orders'
     : ['RevenueReport', 'AllTransactions', 'ExpenseBreakdownFull'].includes(currentPage) ? 'Finance'
-      : ['Mobile Scheduled Prices'].includes(currentPage) ? 'Voucher'
+      : ['Mobile Scheduled Prices', 'Promotional Add-ons', 'Gift Cards', 'Referral Program'].includes(currentPage) ? 'Voucher'
         : currentPage;
 
   const handleLogout = async () => {
