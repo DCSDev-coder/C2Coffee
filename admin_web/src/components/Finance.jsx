@@ -3,15 +3,12 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  BarChart3,
-  Briefcase,
   ChevronDown,
   ChevronUp,
   Download,
   RefreshCw,
   ReceiptText,
-  ShoppingCart,
-  Wallet
+  ShoppingCart
 } from 'lucide-react';
 import {
   Bar,
@@ -27,6 +24,8 @@ import { loadAdminFinanceAuditLedger, loadAdminFinanceOverview } from '../lib/ad
 import { formatPaymentLabel, formatReportMoney, formatReportTokens } from '../utils/reporting';
 import OutletFilter from './OutletFilter';
 import InfoTooltip from './InfoTooltip';
+import { financeSalesAmounts, dailyFinanceSalesRm } from '../utils/financeSales';
+import { filterZeroTokenOrders, zeroTokenReasonLabel, voucherDiscountSummary, voucherDiscountValue } from '../utils/zeroTokenOrders';
 
 const REFRESH_INTERVAL_MS = 60_000;
 
@@ -53,6 +52,8 @@ const EMPTY_OVERVIEW = {
     allowanceOrders: 0,
     allowanceTokensUsed: 0,
     allowanceOrderValueRm: 0,
+    zeroChargeOrders: 0,
+    zeroChargeOrderValueRm: 0,
     salesExcludingAllowanceRm: 0,
     totalTokensCharged: 0,
     totalRefundAmountRm: 0,
@@ -97,14 +98,14 @@ const topUpMethodLabel = (method) => {
   }
 };
 
-const StatCard = ({ title, value, subtitle, badge, icon: Icon, iconBg, info }) => {
+const StatCard = ({ title, value, subtitle, badge, icon: Icon, iconBg, info, onValueClick, expanded }) => {
   const displayBadge = badge || subtitle;
   const bg = iconBg || 'bg-[#2E5E58]/10 text-[#2E5E58]';
   return (
     <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-gray-200/80 shadow-xs flex flex-col justify-between min-w-0 card-reveal hover-lift cursor-default transition-all">
       <div className="flex items-center justify-between gap-1.5 sm:gap-2">
         <div className="flex items-center gap-1 min-w-0">
-          <h2 className="text-gray-500 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate">{title}</h2>
+          <h2 className="text-gray-500 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider whitespace-normal">{title}</h2>
           {info && <InfoTooltip content={info} title={title} placement="top" />}
         </div>
         <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 ${bg}`}>
@@ -112,10 +113,10 @@ const StatCard = ({ title, value, subtitle, badge, icon: Icon, iconBg, info }) =
         </div>
       </div>
       <div className="mt-2.5 sm:mt-3 flex flex-col gap-1.5">
-        <p className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight tabular-nums">{value}</p>
+        <p className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight tabular-nums">{onValueClick ? <button type="button" onClick={onValueClick} aria-expanded={expanded} aria-controls="finance-refund-details" className="text-[#1F5A4D] underline underline-offset-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="View refunds included in this total">{value}</button> : value}</p>
         {displayBadge && (
           <div className="flex">
-            <span className="text-[9px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 truncate max-w-full">
+            <span className="text-[9px] sm:text-[10px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 whitespace-normal max-w-full">
               {displayBadge}
             </span>
           </div>
@@ -170,6 +171,11 @@ const Finance = ({ setCurrentPage }) => {
   const [transactionSortKey, setTransactionSortKey] = useState('dateTime');
   const [transactionSortDirection, setTransactionSortDirection] = useState('desc');
   const [auditEntries, setAuditEntries] = useState([]);
+  const [showRefundBreakdown, setShowRefundBreakdown] = useState(false);
+  const [showZeroTokenOrders, setShowZeroTokenOrders] = useState(false);
+  const [zeroTokenReason, setZeroTokenReason] = useState('');
+  const [zeroTokenSearch, setZeroTokenSearch] = useState('');
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -203,21 +209,34 @@ const Finance = ({ setCurrentPage }) => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [selectedStoreId, selectedMonth, dateRange]);
+  }, [selectedStoreId, selectedMonth, dateRange, refreshVersion]);
 
   useEffect(() => {
     let active = true;
-    void loadAdminFinanceAuditLedger({ storeId: selectedStoreId, month: selectedMonth || null, ...dateRange, limit: 100 })
+    const loadLedger = () => loadAdminFinanceAuditLedger({ storeId: selectedStoreId, month: selectedMonth || null, ...dateRange, limit: 100 })
       .then((response) => {
         if (active) setAuditEntries(Array.isArray(response?.entries) ? response.entries : []);
       })
       .catch(() => {
         if (active) setAuditEntries([]);
       });
-    return () => { active = false; };
-  }, [selectedStoreId, selectedMonth, dateRange]);
+    void loadLedger();
+    const timer = window.setInterval(() => void loadLedger(), REFRESH_INTERVAL_MS);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [selectedStoreId, selectedMonth, dateRange, refreshVersion]);
 
   const summary = overview.summary || EMPTY_OVERVIEW.summary;
+  const sales = financeSalesAmounts(summary);
+  const hasZeroTokenDetails = Array.isArray(overview.zeroTokenOrders);
+  const zeroTokenOrders = hasZeroTokenDetails ? overview.zeroTokenOrders : [];
+  const visibleZeroTokenOrders = filterZeroTokenOrders(zeroTokenOrders, zeroTokenReason, zeroTokenSearch);
+  const voucherDiscount = voucherDiscountSummary(visibleZeroTokenOrders);
+  const unrecordedZeroTokenCount = zeroTokenOrders.filter((row) => row.reasonType === 'unrecorded').length;
+  const linkedZeroTokenCount = zeroTokenOrders.filter((row) => row.metadataSource === 'linked_voucher').length;
+  const refundBreakdown = Array.isArray(overview.refundBreakdown) ? overview.refundBreakdown : [];
+  const hasRefundBreakdown = Array.isArray(overview.refundBreakdown);
+  const hasZeroChargeBreakdown = summary.zeroChargeOrderValueRm != null && summary.zeroChargeOrders != null;
+  const unallocatedSalesRm = Number(summary.totalTokensCharged || 0) - sales.personalRm - sales.allowanceRm;
   const monthlyRevenue = Array.isArray(overview.monthlyRevenue) ? overview.monthlyRevenue : [];
   const dailySales = Array.isArray(overview.dailySales) ? overview.dailySales : [];
   const topUpMethodBreakdown = Array.isArray(overview.topUpMethodBreakdown) ? overview.topUpMethodBreakdown : [];
@@ -252,36 +271,40 @@ const Finance = ({ setCurrentPage }) => {
         title: 'Finance summary',
         headers: ['Metric', 'Value'],
         rows: [
-          ['Gross revenue (RM)', summary.totalRevenueRm || 0],
-          ['Sales excluding company allowance (RM eq.)', summary.salesExcludingAllowanceRm || 0],
-          ['Direct paid sales (RM)', summary.directPaymentOrderValueRm || 0],
-          ['Direct paid orders', summary.directOrders || 0],
-          ['Personal C2 Credit tokens', summary.personalTokensUsed || 0],
+          ['Total sales at RM1 per token (RM)', sales.totalRm],
+          ['Customer sales (RM)', sales.customerRm],
+          ['Sales breakdown difference requiring review (RM)', unallocatedSalesRm],
+          ['Zero-token orders (RM)', sales.noChargeRm],
+          ['Zero-token orders (count)', summary.zeroChargeOrders || 0],
+          ['Direct payment sales (RM)', summary.directPaymentOrderValueRm || 0],
+          ['Direct customer orders', summary.directOrders || 0],
+          ['Personal C2 Credit tokens used', summary.personalTokensUsed || 0],
           ['Personal C2 Credit orders', summary.personalTokenOrders || 0],
-          ['Personal C2 Credit value (RM eq.)', summary.personalTokenOrderValueRm || 0],
-          ['Company allowance tokens used (orders)', summary.allowanceTokensUsed || 0],
+          ['Personal C2 Credit sales (RM)', sales.personalRm],
+          ['Company allowance tokens used', summary.allowanceTokensUsed || 0],
           ['Company allowance orders', summary.allowanceOrders || 0],
-          ['Company allowance value (RM eq.)', summary.allowanceOrderValueRm || 0],
-          ['Net revenue (RM)', summary.netRevenueRm || 0],
-          ['Refunds (RM)', summary.totalRefundAmountRm || 0],
+          ['Company allowance sales (RM)', sales.allowanceRm],
+          ['Order-price reference, not sales (RM)', summary.totalRevenueRm || 0],
+          ['Refunded order-price reference, not money returned (RM)', summary.totalRefundAmountRm || 0],
+          ['Report explanation', 'Sales = direct RM plus tokens charged at RM1 each. Zero-charge orders contribute RM0. Refund order prices are a separate reference and must not be subtracted from these sales. Top-ups are separate.'],
           ['Tokens charged', summary.totalTokensCharged || 0],
           ['Refund tokens', summary.totalRefundTokens || 0],
           ['Qualifying orders', summary.qualifyingOrders ?? summary.totalOrders ?? 0],
           ['Company allowance issued (ledger)', subsidySummary.issuedTokens || 0],
           ['Company allowance consumed (ledger)', subsidySummary.consumedTokens || 0],
           ['Recorded active allowance balance (current tenant-wide snapshot)', subsidySummary.recordedActiveBalanceTokens ?? 'Unavailable']
-        ]
+        ].map(([metric, value]) => [metric, typeof value === 'number' && metric.includes('(RM)') ? value.toFixed(2) : value])
       },
       { title: 'Recent transactions', headers: exportRows[0], rows: exportRows.slice(1) },
       {
-        title: 'Monthly revenue',
-        headers: ['Month', 'Gross RM', 'Refunds RM', 'Net RM', 'Orders', 'Tokens charged'],
+        title: 'Monthly order-price references (not RM1-per-token sales)',
+        headers: ['Month', 'Order-price reference RM', 'Refunded order-price reference RM', 'Order-price reference less refunds RM', 'Orders', 'Tokens charged'],
         rows: monthlyRevenue.map((entry) => [entry.month, entry.revenueRm, entry.refundRm, entry.netRm, entry.orders, entry.tokensCharged])
       },
       {
         title: 'Daily sales',
-        headers: ['Date', 'Gross RM', 'Refunds RM', 'Net RM', 'Direct RM', 'Token value RM', 'Tokens charged', 'Refund tokens', 'Orders'],
-        rows: dailySales.map((entry) => [entry.date, entry.grossRevenueRm, entry.refundRm, entry.netRevenueRm, entry.directRevenueRm, entry.tokenValueRm, entry.tokensCharged, entry.refundTokens, entry.orders])
+        headers: ['Date', 'Sales at RM1 per token RM', 'Direct payment sales RM', 'Credit sales at RM1 per token RM', 'Tokens charged', 'Refunded order-price reference RM', 'Recorded refund tokens', 'Orders'],
+        rows: dailySales.map((entry) => [entry.date, dailyFinanceSalesRm(entry), entry.directRevenueRm, entry.tokensCharged, entry.tokensCharged, entry.refundRm, entry.refundTokens, entry.orders])
       },
       {
         title: 'Top-up methods',
@@ -312,8 +335,7 @@ const Finance = ({ setCurrentPage }) => {
   }));
   const dailySalesChartData = dailySales.map((entry) => ({
     date: entry.date,
-    grossRevenueRm: Number(entry.grossRevenueRm || 0),
-    netRevenueRm: Number(entry.netRevenueRm || 0),
+    salesRm: dailyFinanceSalesRm(entry),
     orders: Number(entry.orders || 0)
   }));
   const maxTokenValue = revenueChartData.reduce((max, entry) => Math.max(
@@ -377,16 +399,7 @@ const Finance = ({ setCurrentPage }) => {
   const [showAllAudit, setShowAllAudit] = useState(false);
   const visibleAuditEntries = showAllAudit ? auditEntries : auditEntries.slice(0, 5);
 
-  const refreshOverview = async () => {
-    try {
-      const nextOverview = await loadAdminFinanceOverview({ storeId: selectedStoreId, month: selectedMonth || null, ...dateRange });
-      setOverview((previous) => nextOverview ? { ...nextOverview, availableMonths: [...new Set([...(previous.availableMonths || []), ...(nextOverview.availableMonths || [])])].sort().reverse() } : EMPTY_OVERVIEW);
-      setLastUpdatedAt(new Date());
-      setError('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load finance data.');
-    }
-  };
+  const refreshOverview = () => setRefreshVersion((value) => value + 1);
 
   const availableMonths = Array.isArray(overview.availableMonths) ? overview.availableMonths : [];
   const scopeLabel = `${dateRange ? `${dateRange.fromDate} to ${dateRange.toDate}` : selectedMonth ? formatMonthLabel(selectedMonth) : 'All-time'} · ${selectedStoreId ? 'Selected outlet' : 'All outlets'}`;
@@ -403,7 +416,7 @@ const Finance = ({ setCurrentPage }) => {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
-              Sales breakdown by funding source (direct RM, personal C2 Credit, and company allowance) with daily and ledger reconciliation.
+              Sales in RM, refunds, payment methods, and credit usage for the selected period.
             </p>
             <p className="text-xs text-gray-400 mt-2">
               {loading ? 'Refreshing live data...' : error ? `Unable to refresh report. ${error}` : `Last updated ${lastUpdatedAt?.toLocaleString('en-MY') || 'just now'}`}
@@ -438,72 +451,149 @@ const Finance = ({ setCurrentPage }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
-          <StatCard
-            title="Direct customer payments"
-            value={formatReportMoney(summary.directPaymentOrderValueRm)}
-            subtitle={`${Number(summary.directOrders || 0).toLocaleString('en-US')} direct orders`}
-            icon={BarChart3}
-            iconBg="bg-blue-500/10 text-blue-700"
-            info="Qualifying direct-payment orders (RM paid via counter, DuitNow QR, FPX, or card). Excludes token and company allowance orders."
-          />
-          <StatCard
-            title="Personal C2 Credit"
-            value={formatReportTokens(summary.personalTokensUsed)}
-            subtitle={`${Number(summary.personalTokenOrders || 0).toLocaleString('en-US')} orders · ${formatReportMoney(summary.personalTokenOrderValueRm)} eq.`}
-            icon={Wallet}
-            iconBg="bg-[#1F3A34]/10 text-[#1F3A34]"
-            info="Personal C2 Credit tokens spent on qualifying orders, excluding company allowance tokens. RM figure is the order-value equivalent."
-          />
-          <StatCard
-            title="Company allowance orders"
-            value={formatReportTokens(summary.allowanceTokensUsed)}
-            subtitle={`${Number(summary.allowanceOrders || 0).toLocaleString('en-US')} orders · ${formatReportMoney(summary.allowanceOrderValueRm)} eq.`}
-            icon={Briefcase}
-            iconBg="bg-emerald-500/10 text-emerald-700"
-            info="Company-funded employee/intern allowance tokens used on qualifying orders (from order funding split, separate from ledger role revokes/expiries)."
-          />
-          <StatCard
-            title="Total orders"
-            value={Number(summary.qualifyingOrders ?? summary.totalOrders ?? 0).toLocaleString('en-US')}
-            subtitle={`${Number(summary.activeOrders || 0).toLocaleString('en-US')} active · ${Number(summary.completedOrders || 0).toLocaleString('en-US')} completed`}
-            icon={ShoppingCart}
-            iconBg="bg-amber-500/15 text-amber-700"
-            info="All qualifying paid/fulfilled orders in scope (excludes draft, pending payment, payment failed, and cancelled orders)."
-          />
-          <StatCard
-            title="Refunds"
-            value={formatReportMoney(summary.totalRefundAmountRm)}
-            subtitle={`${formatReportTokens(summary.totalRefundTokens)} returned`}
-            icon={ReceiptText}
-            iconBg="bg-rose-500/10 text-rose-600"
-            info="Completed refunds only. RM refunds and token refunds are shown separately from sales."
-          />
+        <section className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-gray-200">
+            <h2 className="text-lg font-bold text-gray-900">Sales summary</h2>
+            <p className="mt-1 text-sm text-gray-500">1 token = RM 1 · Before refunds</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead className="bg-gray-100 text-gray-700">
+                <tr>
+                  <th scope="col" className="border-b border-r border-gray-200 p-3 text-left">Sales category</th>
+                  <th scope="col" className="border-b border-r border-gray-200 p-3 text-right">Orders</th>
+                  <th scope="col" className="border-b border-r border-gray-200 p-3 text-right whitespace-nowrap">Amount (RM)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: 'Direct payment sales', orders: summary.directOrders, amount: summary.directPaymentOrderValueRm, note: 'Orders paid through the counter, QR, online banking, or card.' },
+                  { label: 'Personal C2 Credit sales', orders: summary.personalTokenOrders, amount: sales.personalRm },
+                  { label: 'Customer sales subtotal', amount: sales.customerRm, subtotal: true },
+                  { label: 'Company allowance sales', orders: summary.allowanceOrders, amount: sales.allowanceRm },
+                  { label: 'Voucher redemptions / zero-token orders', orders: summary.zeroChargeOrders, amount: sales.noChargeRm, zeroToken: true },
+                  { label: 'Total sales', orders: summary.qualifyingOrders ?? summary.totalOrders, amount: sales.totalRm, total: true },
+                ].map((row) => (
+                  <tr key={row.label} className={row.total ? 'bg-[#1F3A34] text-white font-bold' : row.subtotal ? 'bg-[#EEF6F3] text-[#1F3A34] font-semibold' : 'even:bg-gray-50 text-gray-700'}>
+                    <th scope="row" className="border-b border-r border-gray-200 p-3 text-left font-semibold">{row.zeroToken ? <button type="button" onClick={() => setShowZeroTokenOrders((value) => !value)} aria-expanded={showZeroTokenOrders} aria-controls="finance-zero-token-orders" className="text-[#1F5A4D] underline underline-offset-4 cursor-pointer">{row.label}</button> : row.label}</th>
+                    <td className="border-b border-r border-gray-200 p-3 text-right tabular-nums">{row.zeroToken ? <button type="button" aria-label="View zero-token orders" onClick={() => setShowZeroTokenOrders((value) => !value)} aria-expanded={showZeroTokenOrders} aria-controls="finance-zero-token-orders" className="text-[#1F5A4D] underline underline-offset-4 cursor-pointer">{row.orders == null ? 'Unavailable' : Number(row.orders).toLocaleString('en-US')}</button> : row.orders == null ? '—' : Number(row.orders).toLocaleString('en-US')}</td>
+                    <td className="border-b border-r border-gray-200 p-3 text-right tabular-nums whitespace-nowrap">{row.amount == null ? 'Unavailable' : formatReportMoney(row.amount, { withPrefix: false })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {showZeroTokenOrders && (
+          <section id="finance-zero-token-orders" aria-label="Voucher redemptions and zero-token order details" className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-gray-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h2 className="text-lg font-bold text-gray-900">Voucher redemptions / zero-token orders</h2><p className="mt-1 text-xs text-gray-500">{scopeLabel} · {hasZeroTokenDetails ? `${zeroTokenOrders.length} orders` : 'Details unavailable'} · RM0 charged</p></div>
+                <button type="button" disabled={!hasZeroTokenDetails || loading} className="text-sm font-semibold underline text-[#1F5A4D] disabled:opacity-40" onClick={() => exportReportSections([{
+                  title: `Voucher and zero-token orders — ${scopeLabel}`,
+                  headers: ['Order reference', 'Order date', 'Customer', 'Outlet', 'Status', 'Products', 'Voucher name', 'Voucher code', 'Voucher type', 'Voucher benefit', 'Voucher issue reason', 'Voucher issued at', 'Voucher record ID', 'Evidence source', 'Voucher discount RM', 'Discount source', 'Gift-card tokens', 'Tokens charged', 'RM charged', 'Item-price reference RM (not sales)'],
+                  rows: visibleZeroTokenOrders.map((row) => [row.orderRef, row.createdAt, row.customer, row.storeName, row.status, (row.items || []).map((item) => `${item.quantity} x ${item.name}`).join('; '), row.voucherName, row.voucherCode, row.voucherType, row.voucherMode, row.voucherIssueReason, row.voucherIssuedAt, row.voucherRecordId, row.metadataSource, voucherDiscountValue(row).value, voucherDiscountValue(row).source, row.giftCardTokens, row.tokensCharged, row.amountChargedRm, row.orderPriceReferenceRm])
+                }], 'voucher_zero_token_orders.csv')}>Export matching orders</button>
+              </div>
+              {hasZeroTokenDetails && <div className="flex flex-wrap items-center gap-2">
+                {[
+                  ['', `All (${zeroTokenOrders.length})`],
+                  ['linked', `Older linked vouchers (${linkedZeroTokenCount})`],
+                  ['voucher', `Voucher-linked (${zeroTokenOrders.filter((row) => row.reasonType === 'voucher').length})`],
+                  ['unrecorded', `No recorded source (${unrecordedZeroTokenCount})`]
+                ].map(([value, label]) => <button key={value} type="button" aria-pressed={zeroTokenReason === value} onClick={() => setZeroTokenReason(value)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${zeroTokenReason === value ? 'bg-[#1F3A34] text-white border-[#1F3A34]' : 'bg-white text-gray-600 border-gray-200'}`}>{label}</button>)}
+                <input aria-label="Search voucher or zero-token orders" placeholder="Search order, customer, voucher, or top-up…" value={zeroTokenSearch} onChange={(event) => setZeroTokenSearch(event.target.value)} className="rounded-lg border border-gray-300 p-2 text-xs min-w-[260px]" />
+              </div>}
+              {hasZeroTokenDetails && <p className="text-sm text-gray-700">Voucher discounts, including estimates: <strong>{formatReportMoney(voucherDiscount.recordedTotal + voucherDiscount.estimatedTotal)}</strong> · Recorded: {formatReportMoney(voucherDiscount.recordedTotal)} ({voucherDiscount.recorded} orders) · Estimated: {formatReportMoney(voucherDiscount.estimatedTotal)} ({voucherDiscount.estimated} orders).{voucherDiscount.missing > 0 && ` ${voucherDiscount.missing} orders have no usable discount value; total is incomplete.`}</p>}
+              <details className="text-xs text-gray-500"><summary className="cursor-pointer font-semibold">About older voucher records</summary><p className="mt-2">Recorded discounts use tokens at RM1 each. For older linked free-drink vouchers on single-drink orders, the estimate uses the saved order price in RM. It is a price-based estimate, not a recovered token amount; linked voucher details may have changed since checkout. Other orders without a recorded amount are excluded.</p></details>
+            </div>
+            <div className="overflow-auto max-h-[520px]">
+              <table className="w-full text-sm border-collapse">
+                <thead className="bg-gray-100 sticky top-0"><tr>{['Order', 'Order date', 'Customer / outlet', 'Products', 'Voucher / benefit', 'Issued from', 'Record source', 'Voucher discount (RM)'].map((label) => <th scope="col" key={label} className="border border-gray-200 p-3 text-left whitespace-nowrap">{label}</th>)}</tr></thead>
+                <tbody>{visibleZeroTokenOrders.map((row) => <tr key={row.orderRef} className={row.metadataSource === 'linked_voucher' || row.reasonType === 'unrecorded' ? 'bg-amber-50/60' : 'even:bg-gray-50'}>
+                  <th scope="row" className="border border-gray-200 p-3 text-left"><p className="font-semibold whitespace-nowrap">{row.orderRef}</p><p className="text-xs text-gray-500 font-normal">{formatPaymentLabel(row.status)}</p></th>
+                  <td className="border border-gray-200 p-3 whitespace-nowrap">{new Date(row.createdAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}</td>
+                  <td className="border border-gray-200 p-3"><p>{row.customer}</p><p className="text-xs text-gray-500">{row.storeName}</p></td>
+                  <td className="border border-gray-200 p-3 min-w-[160px]">{(row.items || []).map((item, index) => <p key={index}>{item.quantity} × {item.name}</p>)}</td>
+                  <td className="border border-gray-200 p-3 min-w-[180px]"><p className="font-semibold">{zeroTokenReasonLabel(row)}</p><p className="text-xs text-gray-500">{[row.voucherCode, row.voucherMode ? formatPaymentLabel(row.voucherMode) : ''].filter(Boolean).join(' · ')}</p>{row.reasonType === 'voucher' && <p className="text-xs text-gray-500">Tokens covered: {row.voucherDiscountTokens == null ? 'Not saved' : row.voucherDiscountTokens}</p>}{Number(row.giftCardTokens) > 0 && <p className="text-xs text-gray-500">Gift card: {row.giftCardTokens} tokens</p>}</td>
+                  <td className="border border-gray-200 p-3 min-w-[160px]"><p>{row.voucherIssueReason || 'Not recorded'}</p>{row.voucherIssuedAt && <p className="text-xs text-gray-500">{new Date(row.voucherIssuedAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}</p>}</td>
+                  <td className="border border-gray-200 p-3"><p className="font-semibold">{row.metadataSource === 'order_snapshot' ? 'Checkout snapshot' : row.metadataSource === 'linked_voucher' ? 'Linked voucher record' : 'No recorded source'}</p>{row.voucherRecordId && <p className="text-xs text-gray-500">Voucher record #{row.voucherRecordId}</p>}</td>
+                  <td className="border border-gray-200 p-3 text-right tabular-nums">{voucherDiscountValue(row).value == null ? 'Not available' : formatReportMoney(voucherDiscountValue(row).value, { withPrefix: false })}<p className="text-xs text-gray-500">{voucherDiscountValue(row).source === 'estimated' ? 'Estimated from order price' : voucherDiscountValue(row).source === 'recorded' ? 'Recorded' : 'Discount not recorded'}</p></td>
+                </tr>)}
+                  {!visibleZeroTokenOrders.length && <tr><td colSpan="8" className="p-5 text-center text-gray-500">{loading ? 'Loading orders…' : !hasZeroTokenDetails ? 'The connected API needs the voucher-order details update before this list is available.' : 'No orders match these filters.'}</td></tr>}
+                </tbody>
+                {hasZeroTokenDetails && <tfoot className="bg-[#EEF6F3] font-bold"><tr><th scope="row" colSpan="7" className="p-3 text-left">Discount total including estimates — {visibleZeroTokenOrders.length} matching orders{voucherDiscount.missing > 0 ? ' (incomplete)' : ''}</th><td className="p-3 text-right">{formatReportMoney(voucherDiscount.recordedTotal + voucherDiscount.estimatedTotal, { withPrefix: false })}</td></tr></tfoot>}
+              </table>
+            </div>
+          </section>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <StatCard title="Total orders" value={Number(summary.qualifyingOrders ?? summary.totalOrders ?? 0).toLocaleString('en-US')} subtitle={Number(summary.activeOrders || 0).toLocaleString('en-US') + ' active · ' + Number(summary.completedOrders || 0).toLocaleString('en-US') + ' completed'} icon={ShoppingCart} />
+          <StatCard title="Refunded order prices · reference" onValueClick={() => setShowRefundBreakdown((value) => !value)} expanded={showRefundBreakdown} value={formatReportMoney(summary.totalRefundAmountRm)} subtitle={formatReportTokens(summary.totalRefundTokens) + ' recorded as returned'} icon={ReceiptText} info="Original item-price value of refunded orders. This differs from tokens valued at RM1 each and is not a deduction from the sales total above. Click for direct payment and credit-return details." />
         </div>
 
-        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs sm:text-sm">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-gray-700">
-            <span className="font-bold text-gray-900">Customer-funded order value (before refunds):</span>
-            <span className="font-extrabold text-[#1F3A34] tabular-nums">{formatReportMoney(summary.salesExcludingAllowanceRm)}</span>
-            <span className="text-gray-500">
-              ({formatReportMoney(summary.directPaymentOrderValueRm)} direct + {formatReportMoney(summary.personalTokenOrderValueRm)} personal C2 Credit eq.)
-            </span>
-          </div>
-          <div className="text-xs text-gray-500">
-            Total qualifying order value (incl. allowance): <span className="font-semibold text-gray-800 tabular-nums">{formatReportMoney(summary.totalRevenueRm)}</span>
-          </div>
-        </div>
+        {showRefundBreakdown && (
+          <section id="finance-refund-details" className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden" aria-label="Refund total breakdown">
+            <div className="p-5 flex flex-wrap justify-between gap-3 border-b border-gray-200">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Refunds included in this total</h2>
+                <p className="text-xs text-gray-500 mt-1">{scopeLabel} · {hasRefundBreakdown ? `${refundBreakdown.length} records` : 'Details unavailable'}</p>
+                <details className="text-xs text-gray-500 mt-2"><summary className="cursor-pointer font-semibold">About refund amounts</summary><p className="mt-2">RM values are original item-price references, not tokens at RM1 each. Original payment identifies personal credit or company subsidy. Subsidy restored is the whole-order ledger total across all refund dates; do not add it to the RM amount.</p></details>
+              </div>
+              <button type="button" disabled={!hasRefundBreakdown} className="text-sm font-semibold underline text-[#1F5A4D] disabled:opacity-40" onClick={() => exportReportSections([{
+                title: 'Refunds included in finance total',
+                headers: ['Refund reference', 'Order reference', 'Refund record date', 'Outlet', 'Payment mode', 'Original personal tokens', 'Original company subsidy tokens', 'Company subsidy restored for whole order (all dates)', 'Refunded order-price reference RM', 'Recorded refund tokens', 'Status', 'Reason'],
+                rows: refundBreakdown.map((row) => [row.refundRef, row.orderRef, row.createdAt, row.storeName, row.paymentMode, row.originalPersonalTokens, row.originalSubsidyTokens, row.subsidyRestoredForOrder, row.amountRm, row.tokenAmount, row.status, row.reason])
+              }], 'finance_refund_breakdown.csv')}>Export refund details</button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead className="bg-gray-100"><tr>{['Refund / order reference', 'Refund record date', 'Outlet', 'Original payment', 'Refunded order prices (RM reference)', 'Recorded refund tokens', 'Subsidy restored (whole order)', 'Status / reason'].map((label) => <th key={label} scope="col" className="border border-gray-200 p-3 text-left whitespace-nowrap">{label}</th>)}</tr></thead>
+                <tbody>
+                  {refundBreakdown.map((row) => <tr key={row.refundRef} className="even:bg-gray-50">
+                    <td className="border border-gray-200 p-3"><p className="font-semibold">{row.refundRef}</p><p className="text-xs text-gray-500">{row.orderRef}</p></td>
+                    <td className="border border-gray-200 p-3 whitespace-nowrap">{new Date(row.createdAt).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}</td>
+                    <td className="border border-gray-200 p-3">{row.storeName}</td>
+                    <td className="border border-gray-200 p-3">{row.paymentMode === 'direct' ? 'Direct payment' : row.originalSubsidyTokens == null ? 'Credit source unavailable' : Number(row.originalSubsidyTokens) > 0 ? (Number(row.originalPersonalTokens) > 0 ? 'Personal C2 Credit + company subsidy' : 'Company subsidy') : Number(row.originalPersonalTokens) > 0 ? 'Personal C2 Credit' : 'No token charge'}<p className="text-xs text-gray-500">{row.paymentMode === 'token' && row.originalSubsidyTokens != null ? `${row.originalPersonalTokens} personal + ${row.originalSubsidyTokens} subsidy tokens charged originally` : ''}</p></td>
+                    <td className="border border-gray-200 p-3 text-right tabular-nums">{formatReportMoney(row.amountRm, { withPrefix: false })}</td>
+                    <td className="border border-gray-200 p-3 text-right tabular-nums">{Number(row.tokenAmount || 0).toLocaleString('en-US')}</td>
+                    <td className="border border-gray-200 p-3 text-right tabular-nums">{row.subsidyRestoredForOrder == null ? 'Unavailable' : formatReportTokens(row.subsidyRestoredForOrder)}</td>
+                    <td className="border border-gray-200 p-3"><p>{formatPaymentLabel(row.status)}</p><p className="text-xs text-gray-500">{row.reason}</p></td>
+                  </tr>)}
+                  {!refundBreakdown.length && <tr><td colSpan="8" className="p-5 text-center text-gray-500">{loading ? 'Loading refunds…' : !hasRefundBreakdown ? 'The connected API needs the Finance update before refund details can be displayed. The refund total above is still available.' : 'No refund records returned for this selection.'}</td></tr>}
+                </tbody>
+                {hasRefundBreakdown && <tfoot className="bg-[#EEF6F3] font-bold"><tr><th scope="row" colSpan="4" className="p-3 text-left">Total refunds shown</th><td className="p-3 text-right tabular-nums">{formatReportMoney(refundBreakdown.reduce((sum, row) => sum + Number(row.amountRm || 0), 0), { withPrefix: false })}</td><td className="p-3 text-right">{refundBreakdown.reduce((sum, row) => sum + Number(row.tokenAmount || 0), 0)}</td><td colSpan="2" /></tr></tfoot>}
+              </table>
+            </div>
+          </section>
+        )}
 
-        <p className="text-xs text-gray-500">Customer-funded order value combines direct order value and the personal C2 Credit share; it excludes company allowance. C2 Credit was paid for at top-up, so this total is not cash received during this period. Refunds are shown separately by refund date; orders are grouped by order date. Mixed-funding order counts can overlap.</p>
+        <details className="rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-600 space-y-2">
+          <summary className="cursor-pointer font-semibold text-[#1F5A4D]">How these numbers work</summary>
+          <p>Personal C2 Credit and company allowance sales use the tokens charged at RM1 each. Customer sales = direct RM payments + personal C2 Credit. Total sales adds company allowance. Orders charged zero tokens contribute RM0.</p>
+          <p>Sales are before refunds. The refund card shows the original order-price reference, not the actual RM1-per-token refund amount. Do not subtract that reference from sales.</p>
+          <p>Item-price reference for all orders: {formatReportMoney(summary.totalRevenueRm)}. Of this, zero-charge orders have recorded prices of {formatReportMoney(summary.zeroChargeOrderValueRm)}; these prices are excluded from sales.</p>
+          <p>C2 Credit top-ups are listed separately below. Adding top-ups to C2 Credit sales would count the same money twice. Orders paid with both personal credit and allowance appear in both order counts.</p>
+          <p>The customer subtotal already includes the first two rows. Order counts may overlap when personal credit and subsidy are used together.</p>
+        </details>
+        {!loading && !hasZeroChargeBreakdown && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">The connected API needs the Finance update to display orders with no credit charge. This category is unavailable, not zero.</p>}
+        {hasZeroChargeBreakdown && Math.abs(unallocatedSalesRm) > 0.02 && (
+          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-semibold">Sales breakdown needs checking: {formatReportMoney(unallocatedSalesRm)}</p>
+            <p className="mt-1 text-xs">Total tokens charged differ from the personal and allowance token breakdown.</p>
+          </div>
+        )}
 
         <div className="grid gap-6 xl:grid-cols-2">
           <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Payment reconciliation</h3>
-                <p className="mt-1 text-sm text-gray-500">Paid order settlements by channel. This is the cash/payment view.</p>
+                <h3 className="text-lg font-bold text-gray-900">Order payments by method</h3>
+                <p className="mt-1 text-xs text-gray-500">Paid records · by payment date</p>
               </div>
-              <InfoTooltip content="Only paid payment records are included. Token-funded orders are not counted as direct cash settlement." title="Payment reconciliation" />
+              <InfoTooltip content="Manual Counter means a counter payment confirmed by staff; the label alone does not identify cash, card, or QR. Only records currently marked paid are included; records marked partially refunded or refunded are excluded. C2 Credit top-ups are listed separately." title="Order payments by method" />
             </div>
             {paymentMethodBreakdown.length > 0 ? (
               <div className="mt-5 space-y-3">
@@ -524,10 +614,9 @@ const Finance = ({ setCurrentPage }) => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Company allowance</h3>
-                <p className="mt-1 text-sm text-gray-500">Employee and intern allowance movements from the immutable token ledger.</p>
-                <p className="mt-1 text-xs text-gray-500">Issued and debited are tenant-wide ledger activity for the selected period. Recorded active balance is a current tenant-wide snapshot, independent of the selected month or outlet; pending allowance rollover may change it.</p>
+                <p className="mt-1 text-xs text-gray-500">All outlets · balance is current</p>
               </div>
-              <InfoTooltip content="Issuance, expiry, role changes, spending, and refund returns remain ledger movements and are not treated as customer payments." title="Company allowance" />
+              <InfoTooltip content="Issued and debited cover tenant-wide ledger activity in the selected period. The active balance is a current snapshot, independent of the date and outlet filters. Allowance issuance, expiry, role changes and returns are not customer payments." title="Company allowance" />
             </div>
             <div className="mt-5 grid grid-cols-3 gap-3">
               <div className="rounded-xl bg-emerald-50 px-3 py-3"><p className="text-[11px] uppercase tracking-wide text-emerald-700">Issued</p><p className="mt-1 font-bold text-gray-900">{formatReportTokens(subsidySummary.issuedTokens)}</p></div>
@@ -655,9 +744,9 @@ const Finance = ({ setCurrentPage }) => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-gray-900">Daily Sales</h3>
-                <InfoTooltip content="Gross and net settled order value for the last 14 outlet-local calendar days. Pending and cancelled orders are excluded." title="Daily Sales" />
+                <InfoTooltip content="Direct RM payments plus personal and allowance tokens charged at RM1 each, by order date. Zero-token orders add RM0. Refunds are kept separate because the refund RM field uses item-price references." title="Daily Sales" />
               </div>
-              <p className="text-sm text-gray-500">RM order value by day, including C2 Credit equivalents, after completed refunds.</p>
+              <p className="text-sm text-gray-500">Direct payments + credits at RM1 per token · Before refunds</p>
             </div>
             <div className="rounded-full bg-[#EEF6F3] px-3 py-1 text-xs font-semibold text-[#1F5A4D]">
               {dateRange ? `${dateRange.fromDate} to ${dateRange.toDate}` : selectedMonth ? formatMonthLabel(selectedMonth) : 'Last 14 days'}
@@ -675,15 +764,14 @@ const Finance = ({ setCurrentPage }) => {
                     contentStyle={{ backgroundColor: '#1F3A34', borderRadius: '8px', border: 'none', color: '#fff', fontSize: '12px', fontWeight: 'bold' }}
                     formatter={(value, name) => [`RM ${Number(value).toFixed(2)}`, name]}
                   />
-                  <Bar dataKey="grossRevenueRm" name="Gross sales" fill="#2E5E58" radius={[4, 4, 0, 0]} barSize={18} />
-                  <Bar dataKey="netRevenueRm" name="Net sales" fill="#A8C9C0" radius={[4, 4, 0, 0]} barSize={18} />
+                  <Bar dataKey="salesRm" name="Sales at RM1 per token" fill="#2E5E58" radius={[4, 4, 0, 0]} barSize={18} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-            <div className="rounded-xl border border-gray-200 px-4 py-3"><p className="text-xs uppercase tracking-[0.14em] text-gray-500">Gross order value</p><p className="mt-1 font-semibold text-gray-900">{formatReportMoney(dailySales.reduce((sum, entry) => sum + Number(entry.grossRevenueRm || 0), 0))}</p></div>
-            <div className="rounded-xl border border-gray-200 px-4 py-3"><p className="text-xs uppercase tracking-[0.14em] text-gray-500">Net order value</p><p className="mt-1 font-semibold text-gray-900">{formatReportMoney(dailySales.reduce((sum, entry) => sum + Number(entry.netRevenueRm || 0), 0))}</p></div>
+            <div className="rounded-xl border border-gray-200 px-4 py-3"><p className="text-xs uppercase tracking-[0.14em] text-gray-500">Sales</p><p className="mt-1 font-semibold text-gray-900">{formatReportMoney(dailySales.reduce((sum, entry) => sum + dailyFinanceSalesRm(entry), 0))}</p></div>
+            <div className="rounded-xl border border-gray-200 px-4 py-3"><p className="text-xs uppercase tracking-[0.14em] text-gray-500">Credit used (RM)</p><p className="mt-1 font-semibold text-gray-900">{formatReportMoney(dailySales.reduce((sum, entry) => sum + Number(entry.tokensCharged || 0), 0))}</p></div>
             <div className="rounded-xl border border-gray-200 px-4 py-3"><p className="text-xs uppercase tracking-[0.14em] text-gray-500">Orders</p><p className="mt-1 font-semibold text-gray-900">{dailySales.reduce((sum, entry) => sum + Number(entry.orders || 0), 0).toLocaleString('en-MY')}</p></div>
           </div>
         </div>
@@ -693,12 +781,12 @@ const Finance = ({ setCurrentPage }) => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-gray-900">Token Flow by Month</h3>
-                <InfoTooltip content="Monthly token usage. Refunds are shown separately when present; net tokens are summarized below." title="Token Flow" />
+                <InfoTooltip content="Personal and allowance tokens charged, valued at RM1 each. Recorded refund tokens are shown separately; restored company subsidy is available in the refund details." title="Token Flow" />
               </div>
-              <p className="text-sm text-gray-500">Token volume is shown separately from direct-payment settlement. RM values here are order-value equivalents.</p>
+              <p className="text-sm text-gray-500">Personal + allowance tokens · 1 token = RM 1</p>
             </div>
             <div className="flex shrink-0 items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              Token first
+              Token usage
             </div>
           </div>
 
@@ -736,17 +824,17 @@ const Finance = ({ setCurrentPage }) => {
 
           <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
             <div className="rounded-xl border border-gray-200 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Order value (RM eq.)</p>
-              <p className="mt-1 font-semibold text-gray-900">{formatReportMoney(summary.totalRevenueRm)}</p>
+              <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Total sales (RM)</p>
+              <p className="mt-1 font-semibold text-gray-900">{formatReportMoney(sales.totalRm)}</p>
             </div>
             <div className="rounded-xl border border-gray-200 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.14em] text-gray-500">After refunds (RM eq.)</p>
-              <p className="mt-1 font-semibold text-gray-900">{formatReportMoney(summary.netRevenueRm)}</p>
+              <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Credit used (RM)</p>
+              <p className="mt-1 font-semibold text-gray-900">{formatReportMoney(summary.totalTokensCharged)}</p>
             </div>
             <div className="rounded-xl border border-gray-200 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Net tokens</p>
+              <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Recorded refund tokens</p>
               <p className="mt-1 font-semibold text-gray-900">
-                {formatReportTokens(summary.netTokens)}
+                {formatReportTokens(summary.totalRefundTokens)}
               </p>
             </div>
           </div>
@@ -774,7 +862,7 @@ const Finance = ({ setCurrentPage }) => {
                 onClick={() => setCurrentPage?.('RevenueReport')}
                 className="flex items-center gap-1.5 px-4 py-2 bg-[#1F3A34] text-white text-sm font-bold rounded-lg hover:bg-[#2E5E58] transition-colors cursor-pointer shadow-sm"
               >
-                Revenue Report
+                Order-price reference
               </button>
             </div>
           </div>

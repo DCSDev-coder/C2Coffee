@@ -1,0 +1,18 @@
+{
+  "release": "reports-api-20261204",
+  "preparedDate": "2026-12-04",
+  "baseCommit": "caf44f854e5b6073737ebf9f5d22f692806c8618",
+  "migrations": [],
+  "files": [
+    {
+      "path": "src/http/routes/admin-orders.ts",
+      "baseSha256": "aff079698d300011ac90f0b9ae02647a2c22945304feb9e890e3a242cc7786bf",
+      "updatedSha256": "32d359fa5c8998a9a7518ee0abd327f590fa28f952dc85dd1ff7bde4805932e6"
+    },
+    {
+      "path": "src/http/routes/admin-menu.ts",
+      "baseSha256": "3302009de0ea1146af1bffd0f6b8b11cd3ead6f89cf6d482fb0abbc3c6b45e4d",
+      "updatedSha256": "1836f54b51bc6db4c96179f5efbac37726812c411fa81bc757f55a9c0fdd364e"
+    }
+  ]
+}

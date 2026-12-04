@@ -438,7 +438,16 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
     const reportQuery = z.object({
       selected_date: z.string().datetime().optional(),
       store_id: z.coerce.number().int().positive().optional(),
-      month: z.string().regex(/^\d{4}-\d{2}$/).optional()
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+      from_date: z.iso.date().optional(),
+      to_date: z.iso.date().optional()
+    }).superRefine((value, context) => {
+      if (Boolean(value.from_date) !== Boolean(value.to_date)
+        || (value.from_date && value.to_date && value.from_date > value.to_date)
+        || (value.from_date && (value.month || value.selected_date))
+        || (value.month && value.selected_date)) {
+        context.addIssue({ code: 'custom', message: 'Provide an ordered date range, a month, or a single date.' });
+      }
     }).parse(request.query);
     const selectedDateRaw = reportQuery.selected_date;
     const selectedDate = selectedDateRaw ? new Date(selectedDateRaw) : null;
@@ -535,6 +544,7 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
             AND (:storeId IS NULL OR report_store.id = :storeId)
             AND (:month IS NULL OR DATE_FORMAT(CONVERT_TZ(o.created_at, '+00:00', '+08:00'), '%Y-%m') = :month)
             AND (:selectedDate IS NULL OR (o.created_at >= :selectedDate AND o.created_at < :selectedDateEnd))
+            AND (:fromDate IS NULL OR DATE(CONVERT_TZ(o.created_at, '+00:00', '+08:00')) BETWEEN :fromDate AND :toDate)
             AND o.status IN ('paid', 'accepted', 'preparing', 'ready_for_pickup', 'collected')
             AND oi.line_type = 'sale'
           GROUP BY oi.menu_item_id
@@ -552,7 +562,9 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
         storeId: reportQuery.store_id ?? null,
         month,
         selectedDate: safeSelectedDate,
-        selectedDateEnd
+        selectedDateEnd,
+        fromDate: reportQuery.from_date ?? null,
+        toDate: reportQuery.to_date ?? null
       }
     );
 
@@ -581,6 +593,7 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
           AND (:storeId IS NULL OR report_store.id = :storeId)
           AND (:month IS NULL OR DATE_FORMAT(CONVERT_TZ(o.created_at, '+00:00', '+08:00'), '%Y-%m') = :month)
           AND (:selectedDate IS NULL OR (o.created_at >= :selectedDate AND o.created_at < :selectedDateEnd))
+            AND (:fromDate IS NULL OR DATE(CONVERT_TZ(o.created_at, '+00:00', '+08:00')) BETWEEN :fromDate AND :toDate)
           AND o.status IN ('paid', 'accepted', 'preparing', 'ready_for_pickup', 'collected')
           AND oi.line_type = 'sale'
         GROUP BY oi.menu_item_id
@@ -590,7 +603,9 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
         storeId: reportQuery.store_id ?? null,
         month,
         selectedDate: safeSelectedDate,
-        selectedDateEnd
+        selectedDateEnd,
+        fromDate: reportQuery.from_date ?? null,
+        toDate: reportQuery.to_date ?? null
       }
     );
 
@@ -625,6 +640,8 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
       ...buildProductReportResponse(buildMenuResponse(rows), segmentByItemId),
       selectedStoreId: reportQuery.store_id ?? null,
       selectedMonth: month,
+      selectedFromDate: reportQuery.from_date ?? null,
+      selectedToDate: reportQuery.to_date ?? null,
       availableMonths: monthRows.map((row) => row.month_key).filter(Boolean)
     };
   });

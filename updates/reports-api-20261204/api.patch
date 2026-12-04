@@ -1,0 +1,183 @@
+diff --git a/api/src/http/routes/admin-menu.ts b/api/src/http/routes/admin-menu.ts
+index e81414d..e2a5fdf 100644
+--- a/api/src/http/routes/admin-menu.ts
++++ b/api/src/http/routes/admin-menu.ts
+@@ -438,7 +438,16 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
+     const reportQuery = z.object({
+       selected_date: z.string().datetime().optional(),
+       store_id: z.coerce.number().int().positive().optional(),
+-      month: z.string().regex(/^\d{4}-\d{2}$/).optional()
++      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
++      from_date: z.iso.date().optional(),
++      to_date: z.iso.date().optional()
++    }).superRefine((value, context) => {
++      if (Boolean(value.from_date) !== Boolean(value.to_date)
++        || (value.from_date && value.to_date && value.from_date > value.to_date)
++        || (value.from_date && (value.month || value.selected_date))
++        || (value.month && value.selected_date)) {
++        context.addIssue({ code: 'custom', message: 'Provide an ordered date range, a month, or a single date.' });
++      }
+     }).parse(request.query);
+     const selectedDateRaw = reportQuery.selected_date;
+     const selectedDate = selectedDateRaw ? new Date(selectedDateRaw) : null;
+@@ -535,6 +544,7 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
+             AND (:storeId IS NULL OR report_store.id = :storeId)
+             AND (:month IS NULL OR DATE_FORMAT(CONVERT_TZ(o.created_at, '+00:00', '+08:00'), '%Y-%m') = :month)
+             AND (:selectedDate IS NULL OR (o.created_at >= :selectedDate AND o.created_at < :selectedDateEnd))
++            AND (:fromDate IS NULL OR DATE(CONVERT_TZ(o.created_at, '+00:00', '+08:00')) BETWEEN :fromDate AND :toDate)
+             AND o.status IN ('paid', 'accepted', 'preparing', 'ready_for_pickup', 'collected')
+             AND oi.line_type = 'sale'
+           GROUP BY oi.menu_item_id
+@@ -552,7 +562,9 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
+         storeId: reportQuery.store_id ?? null,
+         month,
+         selectedDate: safeSelectedDate,
+-        selectedDateEnd
++        selectedDateEnd,
++        fromDate: reportQuery.from_date ?? null,
++        toDate: reportQuery.to_date ?? null
+       }
+     );
+ 
+@@ -581,6 +593,7 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
+           AND (:storeId IS NULL OR report_store.id = :storeId)
+           AND (:month IS NULL OR DATE_FORMAT(CONVERT_TZ(o.created_at, '+00:00', '+08:00'), '%Y-%m') = :month)
+           AND (:selectedDate IS NULL OR (o.created_at >= :selectedDate AND o.created_at < :selectedDateEnd))
++            AND (:fromDate IS NULL OR DATE(CONVERT_TZ(o.created_at, '+00:00', '+08:00')) BETWEEN :fromDate AND :toDate)
+           AND o.status IN ('paid', 'accepted', 'preparing', 'ready_for_pickup', 'collected')
+           AND oi.line_type = 'sale'
+         GROUP BY oi.menu_item_id
+@@ -590,7 +603,9 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
+         storeId: reportQuery.store_id ?? null,
+         month,
+         selectedDate: safeSelectedDate,
+-        selectedDateEnd
++        selectedDateEnd,
++        fromDate: reportQuery.from_date ?? null,
++        toDate: reportQuery.to_date ?? null
+       }
+     );
+ 
+@@ -625,6 +640,8 @@ export async function registerAdminMenuRoutes(app: FastifyInstance): Promise<voi
+       ...buildProductReportResponse(buildMenuResponse(rows), segmentByItemId),
+       selectedStoreId: reportQuery.store_id ?? null,
+       selectedMonth: month,
++      selectedFromDate: reportQuery.from_date ?? null,
++      selectedToDate: reportQuery.to_date ?? null,
+       availableMonths: monthRows.map((row) => row.month_key).filter(Boolean)
+     };
+   });
+diff --git a/api/src/http/routes/admin-orders.ts b/api/src/http/routes/admin-orders.ts
+index 4004d9f..ec75dea 100644
+--- a/api/src/http/routes/admin-orders.ts
++++ b/api/src/http/routes/admin-orders.ts
+@@ -1218,6 +1218,8 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
+         allowance_orders: number;
+         allowance_tokens_used: string | number;
+         allowance_order_value_rm: string | number;
++        zero_charge_orders: number;
++        zero_charge_order_value_rm: string | number;
+       }>>(
+         `SELECT
+            COUNT(*) AS total_orders,
+@@ -1242,7 +1244,9 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
+              WHEN ${revenueStatusClause} AND o.token_amount_charged > 0
+                THEN o.final_total_rm * (LEAST(o.token_amount_charged, o.employee_allowance_tokens_used) / o.token_amount_charged)
+              ELSE 0
+-           END), 0) AS allowance_order_value_rm
++           END), 0) AS allowance_order_value_rm,
++           COALESCE(SUM(CASE WHEN ${revenueStatusClause} AND o.payment_mode = 'token' AND o.token_amount_charged = 0 THEN 1 ELSE 0 END), 0) AS zero_charge_orders,
++           COALESCE(SUM(CASE WHEN ${revenueStatusClause} AND o.payment_mode = 'token' AND o.token_amount_charged = 0 THEN o.final_total_rm ELSE 0 END), 0) AS zero_charge_order_value_rm
+          FROM orders o
+          JOIN stores s ON s.id = o.store_id
+          JOIN admin_tenants t ON t.id = s.tenant_id
+@@ -1251,24 +1255,35 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
+            AND ${monthFilter('o.created_at')}`,
+         queryParams
+       );
+-      const [refundSummaryRows] = await connection.query<Array<RowDataPacket & {
+-        refunded_orders: number;
+-        total_refund_rm: string | number;
+-        total_refund_tokens: string | number;
+-      }>>(
+-        `SELECT
+-           COALESCE(SUM(${completedRefundStatusClause}), 0) AS refunded_orders,
+-           COALESCE(SUM(CASE WHEN ${completedRefundStatusClause} THEN r.refund_amount_rm ELSE 0 END), 0) AS total_refund_rm,
+-           COALESCE(SUM(CASE WHEN ${completedRefundStatusClause} THEN r.refund_token_amount ELSE 0 END), 0) AS total_refund_tokens
+-         FROM refunds r
+-         JOIN orders o ON o.id = r.order_id
+-         JOIN stores s ON s.id = o.store_id
+-         JOIN admin_tenants t ON t.id = s.tenant_id
+-         WHERE t.code = :tenantCode
+-           AND (:storeId IS NULL OR s.id = :storeId)
+-           AND ${monthFilter('r.created_at')}`,
++      // Use the exact contributing rows for both the total and its drill-down.
++      const [financeRefundRows] = await connection.query<RowDataPacket[]>(
++        `SELECT r.refund_ref, o.order_ref, r.created_at, r.payment_mode,
++                r.refund_amount_rm, r.refund_token_amount, r.status, r.reason,
++                o.token_amount_charged AS original_tokens_charged,
++                o.employee_allowance_tokens_used AS original_subsidy_tokens,
++                (SELECT COALESCE(SUM(tl.amount), 0) FROM token_ledger tl
++                  WHERE tl.user_id = o.user_id AND tl.direction = 'credit'
++                    AND tl.source_type = 'refund_return'
++                    AND ((tl.source_id = o.id AND tl.remarks = CONCAT('Company subsidy restored for order ', o.order_ref))
++                      OR (tl.source_id IN (SELECT sr.id FROM refunds sr WHERE sr.order_id = o.id)
++                        AND tl.remarks = CONCAT('Company subsidy restored for partial refund on ', o.order_ref)))) AS subsidy_restored_for_order,
++                s.name AS store_name
++           FROM refunds r
++           JOIN orders o ON o.id = r.order_id
++           JOIN stores s ON s.id = o.store_id
++           JOIN admin_tenants t ON t.id = s.tenant_id
++          WHERE t.code = :tenantCode
++            AND (:storeId IS NULL OR s.id = :storeId)
++            AND ${completedRefundStatusClause}
++            AND ${monthFilter('r.created_at')}
++          ORDER BY r.created_at DESC, r.id DESC`,
+         queryParams
+       );
++      const refundSummaryRows = [{
++        refunded_orders: financeRefundRows.length,
++        total_refund_rm: financeRefundRows.reduce((sum, row) => sum + Math.round(Number(row.refund_amount_rm || 0) * 100), 0) / 100,
++        total_refund_tokens: financeRefundRows.reduce((sum, row) => sum + Number(row.refund_token_amount || 0), 0)
++      }];
+       const [monthlyOrderRows] = await connection.query<Array<RowDataPacket & {
+         month_key: string;
+         revenue_rm: string | number;
+@@ -1619,6 +1634,20 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
+         selectedToDate: toDate ?? null,
+         availableMonths: Array.from(monthMap.keys()).sort((left, right) => right.localeCompare(left)),
+         topUpScope: 'tenant',
++        refundBreakdown: financeRefundRows.map((row) => ({
++          refundRef: row.refund_ref,
++          orderRef: row.order_ref,
++          createdAt: row.created_at,
++          paymentMode: row.payment_mode,
++          amountRm: Number(row.refund_amount_rm || 0),
++          tokenAmount: Number(row.refund_token_amount || 0),
++          originalPersonalTokens: Math.max(0, Number(row.original_tokens_charged || 0) - Number(row.original_subsidy_tokens || 0)),
++          originalSubsidyTokens: Number(row.original_subsidy_tokens || 0),
++          subsidyRestoredForOrder: Number(row.subsidy_restored_for_order || 0),
++          status: row.status,
++          reason: row.reason || '',
++          storeName: row.store_name
++        })),
+         summary: {
+           totalRevenueRm,
+           directPaymentOrderValueRm,
+@@ -1631,6 +1660,8 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
+           allowanceOrders,
+           allowanceTokensUsed,
+           allowanceOrderValueRm,
++          zeroChargeOrders: Number(orders.zero_charge_orders || 0),
++          zeroChargeOrderValueRm: Number(orders.zero_charge_order_value_rm || 0),
+           salesExcludingAllowanceRm,
+           totalTokensCharged,
+           totalRefundAmountRm,
+@@ -1646,6 +1677,7 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
+           accountingNote: 'RM order value is not cash revenue for token-funded orders.'
+         },
+         monthlyRevenue: Array.from(monthMap.entries())
++          .filter(([monthKey]) => !month || monthKey === month)
+           .sort(([left], [right]) => left.localeCompare(right))
+           .map(([, entry]) => ({
+             month: entry.month,

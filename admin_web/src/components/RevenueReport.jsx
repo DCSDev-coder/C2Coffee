@@ -169,11 +169,11 @@ const RevenueReport = ({ onBack }) => {
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-gray-900">Revenue Report</h1>
-              <InfoTooltip content="Monthly settled order value, refunds, and token volume. Token-funded RM figures are equivalents, not cash revenue." title="Revenue Report" />
+              <h1 className="text-2xl font-bold text-gray-900">Order-price reference</h1>
+              <InfoTooltip content="Monthly settled order value, refunds, and token volume. Token-funded RM figures are equivalents, not cash revenue." title="Order-price reference" />
             </div>
             <p className="text-sm text-gray-500 mt-1">
-              Live monthly settled order values and refunds.
+              Item-price references only. Finance sales use credits at RM1 per token.
             </p>
             <p className="text-xs text-gray-400 mt-1">
               {loading ? 'Refreshing live data...' : error ? `Showing last successful data. ${error}` : `Last updated ${lastUpdatedAt?.toLocaleString('en-MY') || 'just now'}`}
@@ -198,7 +198,7 @@ const RevenueReport = ({ onBack }) => {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="text-gray-500 text-[11px] sm:text-xs xl:text-sm font-medium leading-tight whitespace-normal">Gross Revenue</p>
+              <p className="text-gray-500 text-[11px] sm:text-xs xl:text-sm font-medium leading-tight whitespace-normal">Order prices</p>
               <InfoTooltip content="Settled order value before refunds. Token-funded orders are shown at their RM equivalent." title="Order Value" />
             </div>
               <p className="text-2xl font-bold text-gray-900 mt-1 leading-tight">{formatReportMoney(summary.totalRevenueRm)}</p>
@@ -210,7 +210,7 @@ const RevenueReport = ({ onBack }) => {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="text-gray-500 text-[11px] sm:text-xs xl:text-sm font-medium leading-tight whitespace-normal">Net Revenue</p>
+              <p className="text-gray-500 text-[11px] sm:text-xs xl:text-sm font-medium leading-tight whitespace-normal">Order prices less refunds</p>
               <InfoTooltip content="Settled order value after refunds. This is not a bank settlement total." title="Order Value After Refunds" />
             </div>
             <p className="text-2xl font-bold text-gray-900 mt-1 leading-tight">{formatReportMoney(summary.netRevenueRm)}</p>
@@ -246,8 +246,8 @@ const RevenueReport = ({ onBack }) => {
         <div className="flex items-center justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-lg font-bold text-gray-900">Revenue by Month</h3>
-              <InfoTooltip content="Monthly trajectory comparison of gross sales, refunds, and final net earnings." title="Revenue by Month" />
+              <h3 className="text-lg font-bold text-gray-900">Order prices by month</h3>
+              <InfoTooltip content="Monthly item-price references and refunded item prices; not RM1-per-token sales." title="Order prices by month" />
             </div>
             <p className="text-sm text-gray-500">Settled order value, refunds, and order value after refunds.</p>
           </div>
@@ -335,18 +335,18 @@ const RevenueReport = ({ onBack }) => {
           <button
             type="button"
             onClick={() => exportReportSections([{
-              title: 'Revenue summary',
+              title: 'Order-price reference summary',
               headers: ['Metric', 'Value'],
               rows: [
-                ['Gross revenue (RM)', summary.totalRevenueRm],
-                ['Net revenue (RM)', summary.netRevenueRm],
+                ['Order-price reference (RM)', summary.totalRevenueRm],
+                ['Order prices less refunds (RM)', summary.netRevenueRm],
                 ['Refunds (RM)', summary.totalRefundAmountRm],
                 ['Tokens charged', summary.totalTokensCharged],
                 ['Orders', summary.totalOrders]
               ]
             }, {
-              title: 'Monthly revenue',
-              headers: ['Month', 'Gross Revenue (RM)', 'Refunds (RM)', 'Net Revenue (RM)', 'Orders', 'Tokens Charged'],
+              title: 'Monthly order-price references',
+              headers: ['Month', 'Order prices (RM)', 'Refunds (RM)', 'Order prices less refunds (RM)', 'Orders', 'Tokens Charged'],
               rows: monthlyRevenue.map((entry) => [entry.month, Number(entry.revenueRm || 0).toFixed(2), Number(entry.refundRm || 0).toFixed(2), Number(entry.netRm || 0).toFixed(2), Number(entry.orders || 0), Number(entry.tokensCharged || 0)])
             }], 'revenue_report.csv')}
             className="flex items-center gap-1.5 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-bold rounded-lg hover:bg-gray-50 transition-colors cursor-pointer shadow-sm"

@@ -395,14 +395,23 @@ export async function loadAdminProductReport(
   selectedDate = null,
   storeId = null,
   month = null,
+  dateRange = null,
 ) {
   const params = new URLSearchParams();
   if (selectedDate) params.set("selected_date", selectedDate.toISOString());
   if (storeId) params.set("store_id", String(storeId));
   if (month) params.set("month", String(month));
-  return adminRequest(
+  if (dateRange?.fromDate && dateRange?.toDate) {
+    params.set('from_date', dateRange.fromDate);
+    params.set('to_date', dateRange.toDate);
+  }
+  const response = await adminRequest(
     `/v1/admin/reports/products${params.size ? `?${params}` : ""}`,
   );
+  if (dateRange && (response?.selectedFromDate !== dateRange.fromDate || response?.selectedToDate !== dateRange.toDate)) {
+    throw new Error('The connected API needs the Product Report date-filter update before this date range can be shown.');
+  }
+  return response;
 }
 
 export async function loadAdminCustomers({ limit = 500 } = {}) {

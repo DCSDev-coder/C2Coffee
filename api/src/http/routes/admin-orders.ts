@@ -1218,6 +1218,8 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
         allowance_orders: number;
         allowance_tokens_used: string | number;
         allowance_order_value_rm: string | number;
+        zero_charge_orders: number;
+        zero_charge_order_value_rm: string | number;
       }>>(
         `SELECT
            COUNT(*) AS total_orders,
@@ -1242,7 +1244,9 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
              WHEN ${revenueStatusClause} AND o.token_amount_charged > 0
                THEN o.final_total_rm * (LEAST(o.token_amount_charged, o.employee_allowance_tokens_used) / o.token_amount_charged)
              ELSE 0
-           END), 0) AS allowance_order_value_rm
+           END), 0) AS allowance_order_value_rm,
+           COALESCE(SUM(CASE WHEN ${revenueStatusClause} AND o.payment_mode = 'token' AND o.token_amount_charged = 0 THEN 1 ELSE 0 END), 0) AS zero_charge_orders,
+           COALESCE(SUM(CASE WHEN ${revenueStatusClause} AND o.payment_mode = 'token' AND o.token_amount_charged = 0 THEN o.final_total_rm ELSE 0 END), 0) AS zero_charge_order_value_rm
          FROM orders o
          JOIN stores s ON s.id = o.store_id
          JOIN admin_tenants t ON t.id = s.tenant_id
@@ -1251,24 +1255,74 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
            AND ${monthFilter('o.created_at')}`,
         queryParams
       );
-      const [refundSummaryRows] = await connection.query<Array<RowDataPacket & {
-        refunded_orders: number;
-        total_refund_rm: string | number;
-        total_refund_tokens: string | number;
-      }>>(
-        `SELECT
-           COALESCE(SUM(${completedRefundStatusClause}), 0) AS refunded_orders,
-           COALESCE(SUM(CASE WHEN ${completedRefundStatusClause} THEN r.refund_amount_rm ELSE 0 END), 0) AS total_refund_rm,
-           COALESCE(SUM(CASE WHEN ${completedRefundStatusClause} THEN r.refund_token_amount ELSE 0 END), 0) AS total_refund_tokens
-         FROM refunds r
-         JOIN orders o ON o.id = r.order_id
-         JOIN stores s ON s.id = o.store_id
-         JOIN admin_tenants t ON t.id = s.tenant_id
-         WHERE t.code = :tenantCode
-           AND (:storeId IS NULL OR s.id = :storeId)
-           AND ${monthFilter('r.created_at')}`,
+      const [zeroTokenRows] = await connection.query<RowDataPacket[]>(
+        `SELECT o.id, o.order_ref, o.created_at, o.status, s.name AS store_name,
+                COALESCE(NULLIF(up.display_name, ''), 'Unknown customer') AS customer,
+                o.final_total_rm, o.token_amount_charged,
+                o.voucher_discount_tokens, o.voucher_name_snapshot,
+                COALESCE(NULLIF(o.voucher_name_snapshot, ''), vt.name, '') AS voucher_name,
+                COALESCE(NULLIF(o.voucher_code_snapshot, ''), vt.code, '') AS voucher_code,
+                COALESCE(NULLIF(o.voucher_type_snapshot, ''), vt.voucher_type, '') AS voucher_type,
+                COALESCE(NULLIF(o.voucher_discount_mode_snapshot, ''), vt.discount_mode, '') AS voucher_mode,
+                uv.id AS linked_voucher_id, vt.id AS linked_template_id,
+                uv.issued_reason, uv.issued_at, uv.issued_by_type,
+                o.gift_card_token_amount
+           FROM orders o
+           JOIN stores s ON s.id = o.store_id
+           JOIN admin_tenants t ON t.id = s.tenant_id
+           LEFT JOIN user_profiles up ON up.user_id = o.user_id
+           LEFT JOIN user_vouchers uv ON uv.id = o.voucher_id AND uv.user_id = o.user_id
+           LEFT JOIN voucher_templates vt ON vt.id = uv.voucher_template_id AND vt.tenant_id = t.id
+          WHERE t.code = :tenantCode
+            AND (:storeId IS NULL OR s.id = :storeId)
+            AND ${monthFilter('o.created_at')}
+            AND ${revenueStatusClause}
+            AND o.payment_mode = 'token' AND o.token_amount_charged = 0
+          ORDER BY o.created_at DESC, o.id DESC`,
         queryParams
       );
+      const zeroTokenItems = new Map<number, Array<{ name: string; quantity: number }>>();
+      if (zeroTokenRows.length) {
+        const [items] = await connection.query<RowDataPacket[]>(
+          `SELECT order_id, item_name_snapshot, quantity FROM order_items
+            WHERE order_id IN (?) AND line_type = 'sale' ORDER BY id`,
+          [zeroTokenRows.map((row) => row.id)]
+        );
+        for (const item of items) {
+          const orderItems = zeroTokenItems.get(Number(item.order_id)) ?? [];
+          orderItems.push({ name: String(item.item_name_snapshot), quantity: Number(item.quantity) });
+          zeroTokenItems.set(Number(item.order_id), orderItems);
+        }
+      }
+      // Use the exact contributing rows for both the total and its drill-down.
+      const [financeRefundRows] = await connection.query<RowDataPacket[]>(
+        `SELECT r.refund_ref, o.order_ref, r.created_at, r.payment_mode,
+                r.refund_amount_rm, r.refund_token_amount, r.status, r.reason,
+                o.token_amount_charged AS original_tokens_charged,
+                o.employee_allowance_tokens_used AS original_subsidy_tokens,
+                (SELECT COALESCE(SUM(tl.amount), 0) FROM token_ledger tl
+                  WHERE tl.user_id = o.user_id AND tl.direction = 'credit'
+                    AND tl.source_type = 'refund_return'
+                    AND ((tl.source_id = o.id AND tl.remarks = CONCAT('Company subsidy restored for order ', o.order_ref))
+                      OR (tl.source_id IN (SELECT sr.id FROM refunds sr WHERE sr.order_id = o.id)
+                        AND tl.remarks = CONCAT('Company subsidy restored for partial refund on ', o.order_ref)))) AS subsidy_restored_for_order,
+                s.name AS store_name
+           FROM refunds r
+           JOIN orders o ON o.id = r.order_id
+           JOIN stores s ON s.id = o.store_id
+           JOIN admin_tenants t ON t.id = s.tenant_id
+          WHERE t.code = :tenantCode
+            AND (:storeId IS NULL OR s.id = :storeId)
+            AND ${completedRefundStatusClause}
+            AND ${monthFilter('r.created_at')}
+          ORDER BY r.created_at DESC, r.id DESC`,
+        queryParams
+      );
+      const refundSummaryRows = [{
+        refunded_orders: financeRefundRows.length,
+        total_refund_rm: financeRefundRows.reduce((sum, row) => sum + Math.round(Number(row.refund_amount_rm || 0) * 100), 0) / 100,
+        total_refund_tokens: financeRefundRows.reduce((sum, row) => sum + Number(row.refund_token_amount || 0), 0)
+      }];
       const [monthlyOrderRows] = await connection.query<Array<RowDataPacket & {
         month_key: string;
         revenue_rm: string | number;
@@ -1619,6 +1673,45 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
         selectedToDate: toDate ?? null,
         availableMonths: Array.from(monthMap.keys()).sort((left, right) => right.localeCompare(left)),
         topUpScope: 'tenant',
+        zeroTokenOrders: zeroTokenRows.map((row) => ({
+          orderRef: row.order_ref,
+          createdAt: row.created_at,
+          status: row.status,
+          storeName: row.store_name,
+          customer: row.customer,
+          orderPriceReferenceRm: Number(row.final_total_rm || 0),
+          tokensCharged: Number(row.token_amount_charged || 0),
+          amountChargedRm: 0,
+          voucherName: row.voucher_name || '',
+          voucherCode: row.voucher_code || '',
+          voucherType: row.voucher_type || '',
+          voucherMode: row.voucher_mode || '',
+          voucherIssueReason: row.issued_reason || '',
+          voucherIssuedAt: row.issued_at || null,
+          voucherIssuedBy: row.issued_by_type || '',
+          voucherRecordId: row.linked_template_id ? Number(row.linked_voucher_id) : null,
+          metadataSource: row.voucher_name_snapshot || Number(row.voucher_discount_tokens || 0) > 0 ? 'order_snapshot'
+            : row.linked_template_id ? 'linked_voucher' : 'unrecorded',
+          voucherDiscountTokens: Number(row.voucher_discount_tokens || 0) > 0 ? Number(row.voucher_discount_tokens) : null,
+          items: zeroTokenItems.get(Number(row.id)) ?? [],
+          giftCardTokens: Number(row.gift_card_token_amount || 0),
+          reasonType: Number(row.voucher_discount_tokens || 0) > 0 || row.linked_template_id ? 'voucher'
+            : Number(row.gift_card_token_amount || 0) > 0 ? 'gift_card' : 'unrecorded'
+        })),
+        refundBreakdown: financeRefundRows.map((row) => ({
+          refundRef: row.refund_ref,
+          orderRef: row.order_ref,
+          createdAt: row.created_at,
+          paymentMode: row.payment_mode,
+          amountRm: Number(row.refund_amount_rm || 0),
+          tokenAmount: Number(row.refund_token_amount || 0),
+          originalPersonalTokens: Math.max(0, Number(row.original_tokens_charged || 0) - Number(row.original_subsidy_tokens || 0)),
+          originalSubsidyTokens: Number(row.original_subsidy_tokens || 0),
+          subsidyRestoredForOrder: Number(row.subsidy_restored_for_order || 0),
+          status: row.status,
+          reason: row.reason || '',
+          storeName: row.store_name
+        })),
         summary: {
           totalRevenueRm,
           directPaymentOrderValueRm,
@@ -1631,6 +1724,8 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
           allowanceOrders,
           allowanceTokensUsed,
           allowanceOrderValueRm,
+          zeroChargeOrders: Number(orders.zero_charge_orders || 0),
+          zeroChargeOrderValueRm: Number(orders.zero_charge_order_value_rm || 0),
           salesExcludingAllowanceRm,
           totalTokensCharged,
           totalRefundAmountRm,
@@ -1646,6 +1741,7 @@ export async function registerAdminOrdersRoutes(app: FastifyInstance) {
           accountingNote: 'RM order value is not cash revenue for token-funded orders.'
         },
         monthlyRevenue: Array.from(monthMap.entries())
+          .filter(([monthKey]) => !month || monthKey === month)
           .sort(([left], [right]) => left.localeCompare(right))
           .map(([, entry]) => ({
             month: entry.month,

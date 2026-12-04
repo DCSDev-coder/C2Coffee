@@ -1,0 +1,22 @@
+{
+  "release": "reports-runtime-20261204",
+  "preparedDate": "2026-12-04",
+  "expectedImageLabel": "c2coffee-inventory-cancellation:stock-alerts-review",
+  "migrations": [],
+  "files": [
+    {
+      "runtimePath": "/app/dist/http/routes/admin-orders.js",
+      "payload": "overlay/admin-orders.js",
+      "baseSha256": "df486fdf531a3159562e6cd182f554ee730a6076eb868f1a5579c64959bb2ba6",
+      "updatedSha256": "adddf7f161da80ab34d95b9d7455b42092e4e9a24f445f553ef5fdc2010a3d4c",
+      "nonReportCodeUnchanged": true
+    },
+    {
+      "runtimePath": "/app/dist/http/routes/admin-menu.js",
+      "payload": "overlay/admin-menu.js",
+      "baseSha256": "3262ad520cf353051c7bb703995a743efe5d34e82e321af692e78fde55639afc",
+      "updatedSha256": "9b05ce6ebc9b7acff7c9bae2d8754978f6031d17869b03718c2a8c60ddb34e5e",
+      "nonReportCodeUnchanged": true
+    }
+  ]
+}
